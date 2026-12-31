@@ -1,0 +1,1418 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UPSC CSE 2027 — Command Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Firebase Compat SDK v10.12.2 -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg-base: #050811;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #050811;
+      color: #f1f5f9;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(244, 63, 94, 0.14), transparent 36%),
+        radial-gradient(circle at 86% 14%, rgba(34, 211, 238, 0.12), transparent 38%),
+        radial-gradient(circle at 50% 65%, rgba(99, 102, 241, 0.11), transparent 46%),
+        radial-gradient(circle at 82% 88%, rgba(16, 185, 129, 0.09), transparent 36%);
+      background-attachment: fixed;
+    }
+    html:not(.dark) body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(244, 63, 94, 0.08), transparent 36%),
+        radial-gradient(circle at 86% 14%, rgba(14, 165, 233, 0.08), transparent 38%),
+        radial-gradient(circle at 50% 65%, rgba(99, 102, 241, 0.07), transparent 46%);
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    html:not(.dark) .glass-card {
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(15, 23, 42, 0.1);
+    }
+    .countdown-glow {
+      text-shadow: 0 0 28px rgba(244, 63, 94, 0.45);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen transition-colors duration-200">
+  <div class="max-w-6xl mx-auto px-3 sm:px-6 pb-20 pt-4 sm:pt-6 space-y-6">
+
+    <!-- A. Top Header Bar -->
+    <header class="glass-card rounded-2xl px-4 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shadow-lg">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-rose-500 via-indigo-600 to-cyan-500 text-white flex items-center justify-center font-extrabold text-sm tracking-tight shadow-md shadow-indigo-500/30">
+          IAS
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-black tracking-tight leading-tight">
+            UPSC CSE <span class="bg-gradient-to-r from-rose-400 via-amber-300 to-cyan-400 bg-clip-text text-transparent">2027</span>
+          </h1>
+          <p class="text-[11px] font-mono tracking-wider text-slate-400 dark:text-slate-400 uppercase">
+            COMMAND CENTER • SUB-TARGETS • STRICT LOCK
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="syncPill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="syncText">Local Mode</span>
+        </div>
+
+        <button id="backupBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-400/30 transition cursor-pointer">
+          <span>⬇️</span> Backup
+        </button>
+
+        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-400/30 transition cursor-pointer">
+          <span>⬆️</span> Restore
+          <input type="file" id="restoreInput" accept=".json,application/json" class="hidden" />
+        </label>
+
+        <button id="themeToggle" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-amber-300 border border-slate-700 transition cursor-pointer" title="Toggle Light/Dark Theme" aria-label="Toggle theme">
+          <span id="themeIcon">☀️</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- B. Daily Motivational Quote Banner -->
+    <section class="glass-card rounded-2xl px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-l-4 border-l-amber-400">
+      <div class="flex items-start sm:items-center gap-3 min-w-0">
+        <span class="text-xl shrink-0">⚡</span>
+        <div class="min-w-0">
+          <p id="dailyQuoteText" class="text-sm font-semibold text-slate-100 dark:text-slate-100"></p>
+          <p id="dailyQuoteAuthor" class="text-xs font-mono text-cyan-400 mt-0.5"></p>
+        </div>
+      </div>
+      <span id="dailyQuoteBadge" class="self-start sm:self-center shrink-0 px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-400/30">
+        DAILY QUOTE • 2026-12-30
+      </span>
+    </section>
+
+    <!-- C. Two-Column Hero Section (Countdown & Completion Ring) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Left Card: Exam Countdown -->
+      <div class="lg:col-span-7 glass-card rounded-3xl p-5 sm:p-6 border border-rose-500/30 relative overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-rose-500/15 text-rose-300 border border-rose-500/35">
+            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+            HIGH URGENCY • EXAM COUNTDOWN
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/35">
+            🎯 Sunday, 23 May 2027
+          </span>
+        </div>
+
+        <p id="heroDateUppercase" class="text-xs font-mono tracking-widest text-slate-400 uppercase mb-2"></p>
+
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+          <div class="flex items-baseline gap-3">
+            <span id="daysLeftValue" class="text-6xl sm:text-7xl font-black font-mono text-rose-500 countdown-glow leading-none">143</span>
+            <div class="font-mono">
+              <div class="text-lg sm:text-xl font-extrabold text-rose-300 leading-none">DAYS</div>
+              <div class="text-xs font-bold text-slate-400 tracking-widest mt-1">LEFT</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 font-mono">
+            <div class="px-3 py-2 rounded-2xl bg-rose-950/50 border border-rose-500/35 text-center min-w-[68px]">
+              <div id="timerHrs" class="text-2xl font-extrabold text-rose-300">00</div>
+              <div class="text-[10px] text-rose-400/80 uppercase">HRS</div>
+            </div>
+            <span class="text-xl font-bold text-rose-400">:</span>
+            <div class="px-3 py-2 rounded-2xl bg-amber-950/40 border border-amber-500/35 text-center min-w-[68px]">
+              <div id="timerMin" class="text-2xl font-extrabold text-amber-300">00</div>
+              <div class="text-[10px] text-amber-400/80 uppercase">MIN</div>
+            </div>
+            <span class="text-xl font-bold text-amber-400">:</span>
+            <div class="px-3 py-2 rounded-2xl bg-cyan-950/40 border border-cyan-500/35 text-center min-w-[68px]">
+              <div id="timerSec" class="text-2xl font-extrabold text-cyan-300">00</div>
+              <div class="text-[10px] text-cyan-400/80 uppercase">SEC</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Card: Completion Ring & Streak -->
+      <div class="lg:col-span-5 glass-card rounded-3xl p-5 sm:p-6 border border-cyan-500/30 flex flex-col justify-between gap-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold tracking-wide uppercase text-cyan-300">TODAY'S COMPLETION RING</h2>
+            <p class="text-xs text-slate-400">Task-specific progress for today</p>
+          </div>
+          <span id="streakBadge" class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-mono font-bold bg-gradient-to-r from-orange-500/20 to-amber-500/20 text-amber-300 border border-amber-400/40">
+            🔥 0d Streak
+          </span>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="relative w-24 h-24 shrink-0">
+            <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+              <defs>
+                <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#22d3ee" />
+                  <stop offset="100%" stop-color="#6366f1" />
+                </linearGradient>
+              </defs>
+              <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="10" />
+              <circle id="ringProgress" cx="50" cy="50" r="40" fill="none" stroke="url(#ringGrad)" stroke-width="10" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center font-mono">
+              <span id="ringPctText" class="text-lg font-extrabold text-cyan-300">0%</span>
+              <span class="text-[9px] text-slate-400">TODAY</span>
+            </div>
+          </div>
+          <div class="min-w-0">
+            <p id="ringHeadline" class="text-sm font-extrabold text-emerald-300"></p>
+            <p class="text-xs text-slate-400 mt-1">Past days are locked permanently. Finish today's targets & sub-targets before midnight.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 font-mono text-center">
+          <div class="rounded-xl p-2 bg-cyan-500/10 border border-cyan-500/25">
+            <div class="text-[10px] text-cyan-300">TODAY</div>
+            <div id="miniTodayPct" class="text-sm font-extrabold text-white">0%</div>
+          </div>
+          <div class="rounded-xl p-2 bg-indigo-500/10 border border-indigo-500/25">
+            <div class="text-[10px] text-indigo-300">ALL DAYS</div>
+            <div id="miniAllPct" class="text-sm font-extrabold text-white">0%</div>
+          </div>
+          <div class="rounded-xl p-2 bg-emerald-500/10 border border-emerald-500/25">
+            <div class="text-[10px] text-emerald-300">CORE TOPICS</div>
+            <div id="miniCorePct" class="text-sm font-extrabold text-white">0%</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- D. Daily Targets Section -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-indigo-500/25 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <span class="text-indigo-400">🎯</span> Daily Targets
+          </h2>
+          <p class="text-xs text-slate-400">Daily-only execution with independent sub-targets & strict past-day lock.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 font-mono">
+          <button id="prevDayBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700 cursor-pointer">← Prev</button>
+          <input type="date" id="dailyDatePicker" class="px-3 py-1.5 rounded-xl bg-slate-900 text-xs font-bold border border-slate-700 text-cyan-300" />
+          <button id="todayBtn" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 text-xs font-bold border border-indigo-400/35 cursor-pointer">Today</button>
+          <button id="nextDayBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700 cursor-pointer">Next →</button>
+          <span id="dayCounterBadge" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 text-xs font-bold border border-emerald-500/30">0 / 0 (0%)</span>
+        </div>
+      </div>
+
+      <!-- Locked Past-Day Banner -->
+      <div id="pastLockBanner" class="hidden rounded-2xl px-4 py-3 bg-rose-950/60 border border-rose-500/50 text-rose-200 text-xs font-semibold flex items-center gap-2">
+        <span class="px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-[10px] font-extrabold">LOCKED (Past Day)</span>
+        <span>This day is permanently locked. Checkboxes, editing, deletion, and adding targets are disabled.</span>
+      </div>
+
+      <!-- Add Daily Target Form (Hidden on past days) -->
+      <form id="addDailyForm" class="grid grid-cols-1 md:grid-cols-12 gap-2.5 p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800">
+        <select id="dailySubjectSelect" class="md:col-span-3 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-cyan-300 focus:outline-none focus:border-cyan-400"></select>
+        <input id="dailyTitleInput" type="text" required placeholder="Target title (e.g., Polity Revision)" class="md:col-span-3 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs focus:outline-none focus:border-indigo-400" />
+        <input id="dailyNoteInput" type="text" placeholder="Note (optional)" class="md:col-span-2 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs focus:outline-none focus:border-indigo-400" />
+        <input id="dailySubtargetsInput" type="text" placeholder="Sub-targets (comma-separated)" class="md:col-span-3 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs focus:outline-none focus:border-emerald-400" />
+        <button type="submit" class="md:col-span-1 px-3 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:opacity-95 text-white text-xs font-extrabold cursor-pointer">＋ Add</button>
+      </form>
+
+      <!-- Daily Targets Container -->
+      <div id="dailyTargetsList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+
+    <!-- E. Active Recall / Revision Taskbar (Separate from Daily Targets) -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-emerald-500/30 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <span class="text-emerald-400">🧠</span> Active Recall / Revision Taskbar
+          </h2>
+          <p class="text-xs text-slate-400">
+            Separate from Daily Targets. Sub-targets completed on day <span class="font-mono text-cyan-300">D</span> are scheduled for <span class="font-mono text-emerald-300">D+1</span> with a checkbox and automatically roll over until checked off.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
+          <span id="recallDueBadge" class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 font-bold">Due Today: 0</span>
+          <span id="recallQueuedBadge" class="px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 font-bold">Queued Tomorrow: 0</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Due Today (With Right-Side Checkbox) -->
+        <div class="rounded-2xl p-4 bg-slate-900/70 border border-emerald-500/30 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-mono font-extrabold uppercase tracking-wider text-emerald-300">Due Today — Active Recall</h3>
+            <span id="recallDueDateLabel" class="text-[11px] font-mono text-slate-400"></span>
+          </div>
+          <div id="recallDueList" class="space-y-2"></div>
+        </div>
+
+        <!-- Queued for Tomorrow (No Checkbox Today) -->
+        <div class="rounded-2xl p-4 bg-slate-900/70 border border-cyan-500/25 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-mono font-extrabold uppercase tracking-wider text-cyan-300">Queued for Tomorrow (Next-Day Recall)</h3>
+            <span id="recallQueuedDateLabel" class="text-[11px] font-mono text-slate-400"></span>
+          </div>
+          <div id="recallQueuedList" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- F. Red Zone — Missed Targets & Topics (Strict Past-Day Filter) -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-rose-500/40 space-y-3.5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2 text-rose-400">
+            <span>🚨</span> Red Zone — Missed Targets & Topics
+          </h2>
+          <p class="text-xs text-slate-400">Only shows targets missed on past days (before today)</p>
+        </div>
+        <span id="hindu7dBadge" class="self-start md:self-center px-3 py-1 rounded-full text-xs font-mono font-bold bg-rose-500/15 text-rose-300 border border-rose-500/40">
+          📰 The Hindu (7d): 0 missed
+        </span>
+      </div>
+      <div id="redZoneList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- G. Analyzer & Report Portal -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-violet-500/30 space-y-4">
+      <div>
+        <h2 class="text-lg font-extrabold flex items-center gap-2">
+          <span class="text-violet-400">📊</span> Analyzer & Report Portal
+        </h2>
+        <p class="text-xs text-slate-400">Subject consistency, recent unfinished backlog (past 2–3 days only), and independent daily percentages.</p>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="rounded-2xl p-4 bg-slate-900/70 border border-slate-800 space-y-3">
+          <h3 class="text-xs font-mono font-bold uppercase text-violet-300">Most-Completed Subjects</h3>
+          <div id="analyzerSubjects" class="space-y-2.5"></div>
+        </div>
+
+        <div class="rounded-2xl p-4 bg-slate-900/70 border border-slate-800 space-y-3">
+          <h3 class="text-xs font-mono font-bold uppercase text-amber-300">Unfinished (Past 2–3 Days)</h3>
+          <div id="analyzerUnfinished" class="space-y-2"></div>
+        </div>
+
+        <div class="rounded-2xl p-4 bg-slate-900/70 border border-slate-800 space-y-3">
+          <h3 class="text-xs font-mono font-bold uppercase text-cyan-300">Per-Day Task-Specific %</h3>
+          <div id="analyzerPerDay" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- H. Sub-Target Revision Log (Lifetime History) -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-amber-500/30 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <span class="text-amber-400">📜</span> Sub-Target Revision Log
+          </h2>
+          <p class="text-xs text-slate-400">Lifetime index of every sub-target, revision count, and exact completed/planned dates.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="revisionSearchInput" type="text" placeholder="Search topic (e.g., Tiger Reserve)..." class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs focus:outline-none focus:border-amber-400" />
+          <select id="revisionSubjectFilter" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-amber-300"></select>
+        </div>
+      </div>
+      <div id="revisionLogList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- I. Core Subjects Mastery (Sub-Topic Checklists Only) -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-cyan-500/25 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <span class="text-cyan-400">📚</span> Core Subjects Mastery
+          </h2>
+          <p class="text-xs text-slate-400">Sub-topic checklists only — no subject-level completion checkboxes.</p>
+        </div>
+
+        <form id="addSubjectForm" class="flex flex-wrap items-center gap-2">
+          <input id="newSubjectName" type="text" required placeholder="New subject name..." class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+          <input id="newSubjectNotes" type="text" placeholder="Notes / booklist..." class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+          <select id="newSubjectColor" class="px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold">
+            <option value="blue">Blue</option>
+            <option value="emerald">Emerald</option>
+            <option value="cyan">Cyan</option>
+            <option value="violet">Violet</option>
+            <option value="amber">Amber</option>
+            <option value="rose">Rose</option>
+          </select>
+          <button type="submit" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold cursor-pointer">＋ Subject</button>
+        </form>
+      </div>
+
+      <div id="subjectsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <!-- J. 147-Day Crossed-Off Journey Grid -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-rose-500/30 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <span class="text-rose-400">🗓️</span> 147-Day Crossed-Off Journey Grid
+          </h2>
+          <p class="text-xs text-slate-400">2026-12-28 → 2027-05-23 • Past days crossed off, today highlighted, future days queued.</p>
+        </div>
+        <span id="journeyCrossedBadge" class="self-start sm:self-center px-3.5 py-1.5 rounded-full text-xs font-mono font-extrabold bg-rose-500/15 text-rose-300 border border-rose-500/40">
+          0 / 147 days crossed off
+        </span>
+      </div>
+      <div id="journeyGrid" class="grid grid-cols-7 sm:grid-cols-14 md:grid-cols-21 gap-1.5 font-mono"></div>
+    </section>
+
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 text-cyan-300 border border-cyan-500/40 text-xs font-mono font-bold shadow-2xl"></div>
+
+  <script>
+    // Embedded Initial Data (DEFAULT_STATE)
+    const DEFAULT_STATE = {
+      subjects: [
+        { id: "sub_polity", name: "Polity", color: "blue", notes: "Laxmikanth + PYQs + Current Updates", topics: [] },
+        { id: "sub_economics", name: "Economics", color: "emerald", notes: "Macro, Budget, Survey & Concepts", topics: [] },
+        { id: "id_my6q6ytr_ubir", name: "Environment", color: "cyan", notes: "", topics: [] },
+        { id: "id_my6q85v7_1bdz", name: "The HINDU", color: "violet", notes: "", topics: [] },
+        { id: "id_my6q96e9_ulht", name: "CSAT", color: "blue", notes: "", topics: [] },
+        { id: "id_my6qcfgn_yiw3", name: "Ancient History", color: "blue", notes: "", topics: [] },
+        { id: "id_my6qcqqa_ylbr", name: "Medieval History", color: "emerald", notes: "", topics: [] },
+        { id: "id_my6qcvcn_isab", name: "Modern History", color: "amber", notes: "", topics: [] },
+        { id: "id_my6qczkz_4o0x", name: "Art and culture", color: "rose", notes: "", topics: [] },
+        { id: "id_my6qdcam_0cq0", name: "Physical Geography", color: "cyan", notes: "", topics: [] },
+        { id: "id_my6qdkki_liir", name: "Indian Geography", color: "violet", notes: "", topics: [] },
+        { id: "id_my6qdtig_xi64", name: "World Map", color: "blue", notes: "", topics: [] }
+      ],
+      daily: {
+        "2026-12-28": [
+          { id: "id_my6q7m1j_bbw4", title: "Environment", subject: "Environment", note: "National parks, wetland revision and other things.", completed: true, subtargets: [] },
+          { id: "id_my6q8uy8_v7ge", title: "Today's The Hindu", subject: "The HINDU", note: "28 Dec 2026", completed: true, subtargets: [] },
+          { id: "id_my6q9nve_kd6w", title: "Basic Maths 2 H", subject: "CSAT", note: "", completed: true, subtargets: [] },
+          { id: "id_my6qfg80_ut8c", title: "Anicent History lecture", subject: "Ancient History", note: "", completed: false, subtargets: [] }
+        ],
+        "2026-12-29": [
+          { id: "id_my86rz5w_x7og", title: "Maths", subject: "CSAT", note: "Basic", completed: true, subtargets: [] },
+          { id: "id_my86s899_mp8k", title: "ENVIRONMENT", subject: "Environment", note: "Revision", completed: true, subtargets: [{ id: "id_my8qt0jm_f854", title: "Tiger Reserve", completed: true }] },
+          { id: "id_my86sray_h8lf", title: "THE HINDU", subject: "Ancient History", note: "Anicent History YT LEC", completed: true, subtargets: [] },
+          { id: "id_my86tdt1_tng9", title: "Ancient History", subject: "Ancient History", note: "Lecture YT", completed: true, subtargets: [{ id: "id_my90q4d4_49rf", title: "Lecture 1 - Importance of Ancient Indian History", completed: true }] }
+        ],
+        "2026-12-30": [
+          { id: "preset_hindu_2026-12-30", title: "The Hindu Newspaper", subject: "The HINDU", note: "Daily preset target", completed: true, subtargets: [] },
+          {
+            id: "id_my8qfg2j_iot1",
+            title: "ENVIRONMENT",
+            subject: "Environment",
+            note: "",
+            completed: true,
+            subtargets: [
+              { id: "id_my8ququa_p4gu", title: "Tiger reserve Revision", completed: true },
+              { id: "id_my9m1g9y_nuiy", title: "Critically EN Species Revision from image pdf", completed: true },
+              { id: "id_my9m1l3u_sr67", title: "Biosphere Reserves", completed: true },
+              { id: "st_mya42oc6_abuq", title: "Biodiversity Hotspots", completed: true }
+            ]
+          },
+          { id: "id_my9lw1t1_nvka", title: "Maths", subject: "CSAT", note: "", completed: true, subtargets: [{ id: "st_my9tg3ku_wdio", title: "H.C.F AND LC.M AND FACTORIZATION", completed: true }] },
+          { id: "id_my9lycxg_ag5b", title: "Ancient History", subject: "Ancient History", note: "", completed: false, subtargets: [{ id: "id_my9lycxg_fhxr", title: "Modern Historians of Ancient India", completed: false }] }
+        ]
+      },
+      revisions: {},
+      updatedAt: "2026-12-30T13:33:02.789Z"
+    };
+
+    const LOCAL_KEY = "upsc_2027_command_center_v1";
+    const THEME_KEY = "upsc_2027_theme_v1";
+    const JOURNEY_START = "2026-12-28";
+    const JOURNEY_END = "2027-05-23";
+
+    const QUOTES = [
+      { text: "Consistency is what transforms average into excellence.", author: "UNKNOWN" },
+      { text: "Discipline is choosing between what you want now and what you want most.", author: "ABRAHAM LINCOLN" },
+      { text: "Small daily improvements over time lead to stunning results.", author: "ROBIN SHARMA" },
+      { text: "Success in UPSC is a marathon of quiet, uncelebrated hours.", author: "COMMAND CENTER" },
+      { text: "Active recall today prevents forgetting tomorrow.", author: "STUDY PROTOCOL" }
+    ];
+
+    const COLOR_MAP = {
+      blue: "border-blue-500/35 text-blue-300 bg-blue-500/10",
+      emerald: "border-emerald-500/35 text-emerald-300 bg-emerald-500/10",
+      cyan: "border-cyan-500/35 text-cyan-300 bg-cyan-500/10",
+      violet: "border-violet-500/35 text-violet-300 bg-violet-500/10",
+      amber: "border-amber-500/35 text-amber-300 bg-amber-500/10",
+      rose: "border-rose-500/35 text-rose-300 bg-rose-500/10"
+    };
+
+    // Date Helpers
+    function formatKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseKey(key) {
+      const [y, m, d] = key.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDays(key, delta) {
+      const dt = parseKey(key);
+      dt.setDate(dt.getDate() + delta);
+      return formatKey(dt);
+    }
+
+    function getJourneyDates() {
+      const dates = [];
+      let cur = JOURNEY_START;
+      while (cur <= JOURNEY_END) {
+        dates.push(cur);
+        cur = addDays(cur, 1);
+      }
+      return dates;
+    }
+
+    function escapeHtml(str = "") {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function normalizeKey(subject, title) {
+      return `${(subject || "General").trim().toLowerCase()}::${(title || "").trim().toLowerCase()}`;
+    }
+
+    // State Management
+    function cloneDefault() {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(LOCAL_KEY);
+        if (!raw) return cloneDefault();
+        const parsed = JSON.parse(raw);
+        const loaded = {
+          subjects: Array.isArray(parsed.subjects) && parsed.subjects.length ? parsed.subjects : cloneDefault().subjects,
+          daily: parsed.daily && typeof parsed.daily === "object" ? parsed.daily : cloneDefault().daily,
+          revisions: parsed.revisions && typeof parsed.revisions === "object" ? parsed.revisions : {},
+          updatedAt: parsed.updatedAt || new Date().toISOString()
+        };
+        // One-time cleanup: remove accidental "okay" sub-target under Ancient History on 2026-12-30
+        if (Array.isArray(loaded.daily["2026-12-30"])) {
+          loaded.daily["2026-12-30"].forEach((t) => {
+            if (/ancient history/i.test(t.subject || t.title || "") && Array.isArray(t.subtargets)) {
+              t.subtargets = t.subtargets.filter((s) => (s.title || "").trim().toLowerCase() !== "okay");
+            }
+          });
+        }
+        return loaded;
+      } catch {
+        return cloneDefault();
+      }
+    }
+
+    let state = loadState();
+    const TODAY_KEY = formatKey(new Date());
+    let selectedDate = TODAY_KEY;
+    let firestoreDoc = null;
+    let isCloudReady = false;
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add("hidden"), 2500);
+    }
+
+    function setSyncPill(mode, text) {
+      const pill = document.getElementById("syncPill");
+      const dot = document.getElementById("syncDot");
+      const label = document.getElementById("syncText");
+      label.textContent = text;
+      pill.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-semibold border ";
+      dot.className = "w-2 h-2 rounded-full ";
+      if (mode === "synced") {
+        pill.className += "bg-emerald-500/15 text-emerald-300 border-emerald-400/35";
+        dot.className += "bg-emerald-400";
+      } else if (mode === "syncing") {
+        pill.className += "bg-cyan-500/15 text-cyan-300 border-cyan-400/35";
+        dot.className += "bg-cyan-400 animate-pulse";
+      } else {
+        pill.className += "bg-amber-500/15 text-amber-300 border-amber-400/35";
+        dot.className += "bg-amber-400";
+      }
+    }
+
+    function saveState(skipCloud = false) {
+      state.updatedAt = new Date().toISOString();
+      try {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn("localStorage error:", e);
+      }
+      renderAll();
+      if (!skipCloud && firestoreDoc && isCloudReady) {
+        setSyncPill("syncing", "Syncing...");
+        firestoreDoc.set(state)
+          .then(() => setSyncPill("synced", "Synced"))
+          .catch(() => setSyncPill("local", "Local Mode"));
+      }
+    }
+
+    // Ensure Daily Preset ("The Hindu Newspaper") for dates >= 2026-12-28
+    function ensureHinduPreset(dateKey) {
+      if (dateKey < JOURNEY_START) return;
+      if (!Array.isArray(state.daily[dateKey])) state.daily[dateKey] = [];
+      const exists = state.daily[dateKey].some(
+        (t) => t.id === `preset_hindu_${dateKey}` || /the hindu/i.test(t.title || "")
+      );
+      if (!exists) {
+        state.daily[dateKey].unshift({
+          id: `preset_hindu_${dateKey}`,
+          title: "The Hindu Newspaper",
+          subject: "The HINDU",
+          note: "Daily preset target",
+          completed: false,
+          subtargets: []
+        });
+      }
+    }
+
+    // Stats Calculation
+    function getDayStats(dateKey) {
+      const tasks = state.daily[dateKey] || [];
+      let total = 0;
+      let done = 0;
+      tasks.forEach((t) => {
+        if (Array.isArray(t.subtargets) && t.subtargets.length > 0) {
+          total += t.subtargets.length;
+          done += t.subtargets.filter((s) => s.completed).length;
+        } else {
+          total += 1;
+          if (t.completed) done += 1;
+        }
+      });
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      return { total, done, pct };
+    }
+
+    function computeStreak() {
+      let streak = 0;
+      let cursor = TODAY_KEY;
+      if (getDayStats(cursor).done === 0) cursor = addDays(cursor, -1);
+      while (cursor >= JOURNEY_START) {
+        if (getDayStats(cursor).done > 0) {
+          streak++;
+          cursor = addDays(cursor, -1);
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    // Active Recall Engine (Next-Day Scheduling + Automatic Rollover)
+    function buildActiveRecallQueues() {
+      const dueToday = [];
+      const queuedTomorrow = [];
+      const seenDue = new Set();
+      const seenQueued = new Set();
+
+      const dates = Object.keys(state.daily || {}).sort();
+      dates.forEach((dk) => {
+        if (dk > TODAY_KEY) return;
+        const tasks = state.daily[dk] || [];
+        tasks.forEach((t) => {
+          const subs = Array.isArray(t.subtargets) ? t.subtargets : [];
+          subs.forEach((s) => {
+            if (!s.completed) return;
+            const scheduledDate = addDays(dk, 1);
+            const key = normalizeKey(t.subject || t.title, s.title);
+            const revRecord = state.revisions[key] || { count: 0, dates: [] };
+            const isRevisedOnOrAfter = (revRecord.dates || []).some((rd) => rd >= scheduledDate);
+
+            if (scheduledDate <= TODAY_KEY && !isRevisedOnOrAfter) {
+              if (!seenDue.has(key)) {
+                seenDue.add(key);
+                const overdueDays = Math.max(0, Math.round((parseKey(TODAY_KEY) - parseKey(scheduledDate)) / 86400000));
+                dueToday.push({
+                  key,
+                  title: s.title,
+                  subject: t.subject || t.title || "General",
+                  sourceDate: dk,
+                  scheduledDate,
+                  overdueDays,
+                  revisionCount: revRecord.count || 0
+                });
+              }
+            } else if (scheduledDate === addDays(TODAY_KEY, 1) && !seenQueued.has(key)) {
+              seenQueued.add(key);
+              queuedTomorrow.push({
+                key,
+                title: s.title,
+                subject: t.subject || t.title || "General",
+                sourceDate: dk,
+                scheduledDate,
+                revisionCount: revRecord.count || 0
+              });
+            }
+          });
+        });
+      });
+
+      return { dueToday, queuedTomorrow };
+    }
+
+    window.toggleRecall = function(key, title, subject) {
+      if (!state.revisions[key]) {
+        state.revisions[key] = { title, subject, count: 0, dates: [] };
+      }
+      const rec = state.revisions[key];
+      const idx = rec.dates.indexOf(TODAY_KEY);
+      if (idx >= 0) {
+        rec.dates.splice(idx, 1);
+        rec.count = Math.max(0, rec.count - 1);
+        showToast("Recall unchecked for today");
+      } else {
+        rec.dates.push(TODAY_KEY);
+        rec.count = (rec.count || 0) + 1;
+        showToast(`Revised ${rec.count}× • Logged for ${TODAY_KEY}`);
+      }
+      saveState();
+    };
+
+    // Hero Countdown & Quote
+    function updateQuote() {
+      const idx = Math.abs(parseKey(TODAY_KEY).getTime() / 86400000) % QUOTES.length;
+      const q = QUOTES[Math.floor(idx)];
+      document.getElementById("dailyQuoteText").textContent = `“${q.text}”`;
+      document.getElementById("dailyQuoteAuthor").textContent = `— ${q.author}`;
+      document.getElementById("dailyQuoteBadge").textContent = `DAILY QUOTE • ${TODAY_KEY}`;
+    }
+
+    function updateCountdown() {
+      const now = new Date();
+      // 2027-05-23 09:30 AM IST (+05:30)
+      const examTarget = new Date("2027-05-23T09:30:00+05:30");
+      const diff = Math.max(0, examTarget - now);
+      const totalSec = Math.floor(diff / 1000);
+      const days = Math.floor(totalSec / 86400);
+      const hrs = Math.floor((totalSec % 86400) / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+
+      document.getElementById("daysLeftValue").textContent = String(days);
+      document.getElementById("timerHrs").textContent = String(hrs).padStart(2, "0");
+      document.getElementById("timerMin").textContent = String(mins).padStart(2, "0");
+      document.getElementById("timerSec").textContent = String(secs).padStart(2, "0");
+      document.getElementById("heroDateUppercase").textContent = now.toLocaleDateString("en-IN", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric"
+      }).toUpperCase();
+    }
+
+    function updateHeroRings() {
+      const todayStats = getDayStats(TODAY_KEY);
+      const circumference = 2 * Math.PI * 40;
+      const offset = circumference - (todayStats.pct / 100) * circumference;
+      document.getElementById("ringProgress").style.strokeDashoffset = String(offset);
+      document.getElementById("ringPctText").textContent = `${todayStats.pct}%`;
+      document.getElementById("miniTodayPct").textContent = `${todayStats.pct}%`;
+
+      const streak = computeStreak();
+      document.getElementById("streakBadge").textContent = `🔥 ${streak}d Streak`;
+
+      const headline = document.getElementById("ringHeadline");
+      if (todayStats.pct >= 80) {
+        headline.textContent = "Crushing It — Keep the Momentum! 🚀";
+        headline.className = "text-sm font-extrabold text-emerald-300";
+      } else if (todayStats.pct >= 40) {
+        headline.textContent = "Good Progress — Finish Strong! ⚡";
+        headline.className = "text-sm font-extrabold text-cyan-300";
+      } else {
+        headline.textContent = "Critical Zone — Push Harder! 🚨";
+        headline.className = "text-sm font-extrabold text-rose-300";
+      }
+
+      // All days %
+      let allTotal = 0, allDone = 0;
+      Object.keys(state.daily).forEach((dk) => {
+        const s = getDayStats(dk);
+        allTotal += s.total;
+        allDone += s.done;
+      });
+      const allPct = allTotal ? Math.round((allDone / allTotal) * 100) : 0;
+      document.getElementById("miniAllPct").textContent = `${allPct}%`;
+
+      // Core topics %
+      let coreTotal = 0, coreDone = 0;
+      state.subjects.forEach((sub) => {
+        (sub.topics || []).forEach((tp) => {
+          coreTotal++;
+          if (tp.completed) coreDone++;
+        });
+      });
+      const corePct = coreTotal ? Math.round((coreDone / coreTotal) * 100) : 0;
+      document.getElementById("miniCorePct").textContent = `${corePct}%`;
+    }
+
+    // Renderers
+    function renderDailyTargets() {
+      ensureHinduPreset(selectedDate);
+      const isPast = selectedDate < TODAY_KEY;
+      document.getElementById("dailyDatePicker").value = selectedDate;
+      document.getElementById("pastLockBanner").classList.toggle("hidden", !isPast);
+      document.getElementById("addDailyForm").classList.toggle("hidden", isPast);
+
+      const stats = getDayStats(selectedDate);
+      document.getElementById("dayCounterBadge").textContent = `${stats.done} / ${stats.total} (${stats.pct}%)`;
+
+      const select = document.getElementById("dailySubjectSelect");
+      const currentSub = select.value;
+      select.innerHTML = state.subjects.map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join("");
+      if (currentSub) select.value = currentSub;
+
+      const tasks = state.daily[selectedDate] || [];
+      const container = document.getElementById("dailyTargetsList");
+      if (!tasks.length) {
+        container.innerHTML = `<div class="col-span-full text-center py-8 text-xs text-slate-400">No targets set for ${selectedDate}.</div>`;
+        return;
+      }
+
+      container.innerHTML = tasks.map((t) => {
+        const subs = Array.isArray(t.subtargets) ? t.subtargets : [];
+        const allDone = subs.length ? subs.every((s) => s.completed) : !!t.completed;
+        const statusBadge = isPast
+          ? allDone
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300">✓ Completed</span>`
+            : `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500/20 text-rose-300">✕ Missed</span>`
+          : allDone
+            ? `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300">Done</span>`
+            : `<span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300">Active</span>`;
+
+        const subsHtml = subs.map((s, idx) => `
+          <div class="flex items-center justify-between gap-2 py-1 px-2.5 rounded-xl bg-slate-950/70 border border-slate-800/80 text-xs">
+            <span class="${s.completed ? "line-through text-slate-400" : "text-slate-100"}">${escapeHtml(s.title)}</span>
+            ${isPast
+              ? `<span class="text-[10px] font-mono ${s.completed ? "text-emerald-400" : "text-rose-400"}">${s.completed ? "✓" : "✕"}</span>`
+              : `<input type="checkbox" ${s.completed ? "checked" : ""} onchange="toggleSubtarget('${t.id}', ${idx})" class="w-4 h-4 accent-emerald-500 cursor-pointer" />`
+            }
+          </div>
+        `).join("");
+
+        return `
+          <div class="rounded-2xl p-4 bg-slate-900/75 border border-slate-800 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">${escapeHtml(t.subject || "General")}</span>
+                <h3 class="text-sm font-bold text-white mt-1">${escapeHtml(t.title)}</h3>
+                ${t.note ? `<p class="text-[11px] text-slate-400">${escapeHtml(t.note)}</p>` : ""}
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                ${statusBadge}
+                ${!isPast ? `
+                  <button onclick="toggleTaskComplete('${t.id}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-emerald-600/30 text-[10px] font-mono text-emerald-300 cursor-pointer" title="Toggle Task">✓</button>
+                  <button onclick="deleteTask('${t.id}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-rose-600/30 text-[10px] font-mono text-rose-300 cursor-pointer" title="Delete Task">✕</button>
+                ` : ""}
+              </div>
+            </div>
+            ${subsHtml ? `<div class="space-y-1.5">${subsHtml}</div>` : ""}
+            ${!isPast ? `
+              <form onsubmit="addInlineSubtarget(event, '${t.id}')" class="flex gap-1.5 pt-1">
+                <input type="text" placeholder="+ Add sub-target..." class="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs focus:outline-none focus:border-cyan-400" />
+                <button type="submit" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold cursor-pointer">Add</button>
+              </form>
+            ` : ""}
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderActiveRecall() {
+      const { dueToday, queuedTomorrow } = buildActiveRecallQueues();
+      document.getElementById("recallDueBadge").textContent = `Due Today: ${dueToday.length}`;
+      document.getElementById("recallDueDateLabel").textContent = TODAY_KEY;
+      document.getElementById("recallQueuedBadge").textContent = `Queued Tomorrow: ${queuedTomorrow.length}`;
+      document.getElementById("recallQueuedDateLabel").textContent = addDays(TODAY_KEY, 1);
+
+      const dueEl = document.getElementById("recallDueList");
+      if (!dueToday.length) {
+        dueEl.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">No active recall items due today. Great job!</p>`;
+      } else {
+        dueEl.innerHTML = dueToday.map((item) => {
+          const rec = state.revisions[item.key] || { count: 0, dates: [] };
+          const checkedToday = (rec.dates || []).includes(TODAY_KEY);
+          const safeKey = item.key.replace(/'/g, "\\'");
+          const safeTitle = item.title.replace(/'/g, "\\'");
+          const safeSubject = item.subject.replace(/'/g, "\\'");
+          return `
+            <div class="flex items-center justify-between gap-3 p-2.5 rounded-xl bg-slate-950/75 border ${checkedToday ? "border-emerald-500/40" : "border-amber-500/25"}">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="text-[10px] font-mono font-bold text-emerald-300">${escapeHtml(item.subject)}</span>
+                  <span class="text-[10px] font-mono text-slate-400">• Studied ${item.sourceDate}</span>
+                  ${item.overdueDays > 0 ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-rose-500/20 text-rose-300">Rolled over (${item.overdueDays}d)</span>` : ""}
+                  ${item.revisionCount > 0 ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-emerald-500/15 text-emerald-300">Revised ${item.revisionCount}×</span>` : ""}
+                </div>
+                <p class="text-xs font-semibold ${checkedToday ? "line-through text-slate-400" : "text-slate-100"} mt-0.5">${escapeHtml(item.title)}</p>
+              </div>
+              <input type="checkbox" ${checkedToday ? "checked" : ""} onchange="toggleRecall('${safeKey}', '${safeTitle}', '${safeSubject}')" class="w-5 h-5 accent-emerald-500 cursor-pointer shrink-0" title="Mark recalled today" />
+            </div>
+          `;
+        }).join("");
+      }
+
+      const queuedEl = document.getElementById("recallQueuedList");
+      if (!queuedTomorrow.length) {
+        queuedEl.innerHTML = `<p class="text-xs text-slate-400 py-4 text-center">Complete sub-targets today to queue tomorrow's recall.</p>`;
+      } else {
+        queuedEl.innerHTML = queuedTomorrow.map((item) => `
+          <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-950/70 border border-cyan-500/20">
+            <div class="min-w-0">
+              <span class="text-[10px] font-mono text-cyan-300">${escapeHtml(item.subject)} • Studied ${item.sourceDate}</span>
+              <p class="text-xs font-semibold text-slate-100 mt-0.5">${escapeHtml(item.title)}</p>
+            </div>
+            <span class="px-2 py-0.5 rounded-full text-[10px] font-mono bg-cyan-500/15 text-cyan-300 shrink-0">Due ${item.scheduledDate}</span>
+          </div>
+        `).join("");
+      }
+    }
+
+    function renderRedZone() {
+      const grouped = new Map();
+      let hinduMissed7d = 0;
+      const last7Start = addDays(TODAY_KEY, -7);
+
+      Object.keys(state.daily || {}).forEach((dk) => {
+        if (dk >= TODAY_KEY) return; // Strict past-day filter
+        const tasks = state.daily[dk] || [];
+        tasks.forEach((t) => {
+          const isHindu = /hindu/i.test(t.title || "") || /hindu/i.test(t.subject || "");
+          if (isHindu && dk >= last7Start && !t.completed) hinduMissed7d++;
+
+          const subs = Array.isArray(t.subtargets) ? t.subtargets : [];
+          if (subs.length > 0) {
+            subs.forEach((s) => {
+              if (!s.completed) {
+                const k = normalizeKey(t.subject || t.title, s.title);
+                if (!grouped.has(k)) grouped.set(k, { subject: t.subject || t.title || "General", topic: s.title, dates: [] });
+                grouped.get(k).dates.push(dk);
+              }
+            });
+          } else if (!t.completed) {
+            const k = normalizeKey(t.subject || t.title, t.title);
+            if (!grouped.has(k)) grouped.set(k, { subject: t.subject || t.title || "General", topic: t.title, dates: [] });
+            grouped.get(k).dates.push(dk);
+          }
+        });
+      });
+
+      document.getElementById("hindu7dBadge").textContent = `📰 The Hindu (7d): ${hinduMissed7d} missed`;
+      const items = Array.from(grouped.values());
+      const container = document.getElementById("redZoneList");
+
+      if (!items.length) {
+        container.innerHTML = `<div class="text-xs text-emerald-300 bg-emerald-500/10 border border-emerald-500/30 rounded-2xl p-4 text-center">Zero missed targets on past days!</div>`;
+        return;
+      }
+
+      container.innerHTML = items.map((item) => `
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-2xl bg-rose-950/35 border border-rose-500/35">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-mono font-bold text-rose-300">${escapeHtml(item.subject)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-extrabold bg-rose-500/25 text-rose-200">Missed ${item.dates.length}×</span>
+            </div>
+            <p class="text-sm font-semibold text-white mt-0.5">${escapeHtml(item.topic)}</p>
+          </div>
+          <div class="flex flex-wrap gap-1 font-mono">
+            ${item.dates.map((d) => `<span class="px-2 py-0.5 rounded bg-slate-950 border border-rose-500/40 text-[10px] text-rose-300">${d}</span>`).join("")}
+          </div>
+        </div>
+      `).join("");
+    }
+
+    function renderAnalyzer() {
+      const subCounts = {};
+      Object.values(state.daily || {}).forEach((tasks) => {
+        (tasks || []).forEach((t) => {
+          const name = t.subject || t.title || "General";
+          if (!subCounts[name]) subCounts[name] = { done: 0, total: 0 };
+          if (Array.isArray(t.subtargets) && t.subtargets.length) {
+            subCounts[name].total += t.subtargets.length;
+            subCounts[name].done += t.subtargets.filter((s) => s.completed).length;
+          } else {
+            subCounts[name].total += 1;
+            if (t.completed) subCounts[name].done += 1;
+          }
+        });
+      });
+
+      const ranked = Object.entries(subCounts).sort((a, b) => b[1].done - a[1].done).slice(0, 6);
+      const maxDone = Math.max(1, ...ranked.map(([, v]) => v.done));
+      document.getElementById("analyzerSubjects").innerHTML = ranked.map(([name, v]) => `
+        <div class="space-y-1">
+          <div class="flex justify-between text-xs font-mono">
+            <span class="text-slate-200">${escapeHtml(name)}</span>
+            <span class="text-violet-300">${v.done}/${v.total}</span>
+          </div>
+          <div class="h-2 rounded-full bg-slate-800 overflow-hidden">
+            <div class="h-full bg-gradient-to-r from-violet-500 to-cyan-400" style="width:${Math.round((v.done / maxDone) * 100)}%"></div>
+          </div>
+        </div>
+      `).join("");
+
+      // Unfinished past 2-3 days strictly [today-1, today-2, today-3]
+      const recentKeys = [addDays(TODAY_KEY, -1), addDays(TODAY_KEY, -2), addDays(TODAY_KEY, -3)];
+      const unfinished = [];
+      recentKeys.forEach((dk) => {
+        (state.daily[dk] || []).forEach((t) => {
+          const subs = Array.isArray(t.subtargets) ? t.subtargets : [];
+          if (subs.length) {
+            subs.filter((s) => !s.completed).forEach((s) => unfinished.push({ dk, title: `${t.subject}: ${s.title}` }));
+          } else if (!t.completed) {
+            unfinished.push({ dk, title: `${t.subject}: ${t.title}` });
+          }
+        });
+      });
+      document.getElementById("analyzerUnfinished").innerHTML = unfinished.length
+        ? unfinished.map((u) => `<div class="text-xs font-mono p-2 rounded-xl bg-amber-500/10 border border-amber-500/25 text-amber-200"><span class="text-amber-400">${u.dk}</span> • ${escapeHtml(u.title)}</div>`).join("")
+        : `<p class="text-xs text-slate-400">No unfinished items in the past 3 days.</p>`;
+
+      // Per-day percentage
+      const dayKeys = Object.keys(state.daily || {}).sort().reverse().slice(0, 6);
+      document.getElementById("analyzerPerDay").innerHTML = dayKeys.map((dk) => {
+        const s = getDayStats(dk);
+        return `
+          <div class="flex items-center justify-between text-xs font-mono p-2 rounded-xl bg-slate-950/70 border border-slate-800">
+            <span class="text-slate-300">${dk}</span>
+            <span class="text-cyan-300 font-bold">${s.done}/${s.total} (${s.pct}%)</span>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderRevisionLog() {
+      const filterEl = document.getElementById("revisionSubjectFilter");
+      const curFilter = filterEl.value || "ALL";
+      filterEl.innerHTML = `<option value="ALL">All Subjects</option>` + state.subjects.map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`).join("");
+      filterEl.value = curFilter;
+
+      const query = (document.getElementById("revisionSearchInput").value || "").trim().toLowerCase();
+      const index = new Map();
+
+      Object.keys(state.daily || {}).forEach((dk) => {
+        (state.daily[dk] || []).forEach((t) => {
+          const subject = t.subject || t.title || "General";
+          (t.subtargets || []).forEach((s) => {
+            const k = normalizeKey(subject, s.title);
+            if (!index.has(k)) {
+              index.set(k, { key: k, subject, title: s.title, planned: [], completed: [] });
+            }
+            const entry = index.get(k);
+            entry.planned.push(dk);
+            if (s.completed) entry.completed.push(dk);
+          });
+        });
+      });
+
+      Object.entries(state.revisions || {}).forEach(([k, rec]) => {
+        if (!index.has(k)) {
+          index.set(k, { key: k, subject: rec.subject || "General", title: rec.title || k, planned: [], completed: [] });
+        }
+        const entry = index.get(k);
+        (rec.dates || []).forEach((rd) => {
+          if (!entry.completed.includes(rd)) entry.completed.push(rd);
+        });
+      });
+
+      const list = Array.from(index.values()).filter((item) => {
+        const matchSub = curFilter === "ALL" || item.subject.toLowerCase() === curFilter.toLowerCase();
+        const matchQ = !query || item.title.toLowerCase().includes(query) || item.subject.toLowerCase().includes(query);
+        return matchSub && matchQ;
+      });
+
+      const container = document.getElementById("revisionLogList");
+      if (!list.length) {
+        container.innerHTML = `<div class="col-span-full text-xs text-slate-400 text-center py-6">No matching sub-targets found.</div>`;
+        return;
+      }
+
+      container.innerHTML = list.map((item) => {
+        const revCount = (state.revisions[item.key]?.count) || item.completed.length;
+        return `
+          <div class="rounded-2xl p-3.5 bg-slate-900/75 border border-slate-800 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[11px] font-mono font-bold text-amber-300">${escapeHtml(item.subject)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${revCount > 0 ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"}">
+                ${revCount > 0 ? `Revised ${revCount}×` : "Pending / Missed"}
+              </span>
+            </div>
+            <p class="text-sm font-bold text-white">${escapeHtml(item.title)}</p>
+            <p class="text-[11px] font-mono text-slate-400">Planned: ${item.planned.join(", ") || "—"}</p>
+            <p class="text-[11px] font-mono text-emerald-300/90">Revised/Done: ${item.completed.join(", ") || "—"}</p>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderSubjectsGrid() {
+      const container = document.getElementById("subjectsGrid");
+      container.innerHTML = state.subjects.map((sub) => {
+        const topics = sub.topics || [];
+        const done = topics.filter((tp) => tp.completed).length;
+        const pct = topics.length ? Math.round((done / topics.length) * 100) : 0;
+        const colorCls = COLOR_MAP[sub.color] || COLOR_MAP.blue;
+
+        return `
+          <div class="rounded-2xl p-4 bg-slate-900/75 border border-slate-800 flex flex-col justify-between gap-3">
+            <div>
+              <div class="flex items-center justify-between gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold border ${colorCls}">${escapeHtml(sub.name)}</span>
+                <span class="text-[11px] font-mono text-slate-400">${done}/${topics.length} (${pct}%)</span>
+              </div>
+              ${sub.notes ? `<p class="text-[11px] text-slate-400 mt-1.5">${escapeHtml(sub.notes)}</p>` : ""}
+              <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden mt-2">
+                <div class="h-full bg-cyan-400" style="width:${pct}%"></div>
+              </div>
+
+              <div class="mt-3 space-y-1.5">
+                ${topics.map((tp, idx) => `
+                  <div class="flex items-center justify-between gap-2 text-xs px-2.5 py-1.5 rounded-xl bg-slate-950/75 border border-slate-800/80">
+                    <span class="${tp.completed ? "line-through text-slate-400" : "text-slate-100"}">${escapeHtml(tp.title)}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <input type="checkbox" ${tp.completed ? "checked" : ""} onchange="toggleSubjectTopic('${sub.id}', ${idx})" class="w-4 h-4 accent-cyan-400 cursor-pointer" />
+                      <button onclick="deleteSubjectTopic('${sub.id}', ${idx})" class="text-slate-500 hover:text-rose-400 font-mono text-xs cursor-pointer">✕</button>
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            </div>
+
+            <form onsubmit="addSubjectTopic(event, '${sub.id}')" class="flex gap-1.5">
+              <input type="text" placeholder="+ Add topic..." class="flex-1 px-2.5 py-1.5 rounded-xl bg-slate-950 border border-slate-800 text-xs" />
+              <button type="submit" class="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 text-xs font-bold cursor-pointer">Add</button>
+            </form>
+          </div>
+        `;
+      }).join("");
+    }
+
+    function renderJourneyGrid() {
+      const dates = getJourneyDates();
+      let crossed = 0;
+      const grid = document.getElementById("journeyGrid");
+
+      grid.innerHTML = dates.map((dk, i) => {
+        const isPast = dk < TODAY_KEY;
+        const isToday = dk === TODAY_KEY;
+        if (isPast) crossed++;
+        const cls = isToday
+          ? "bg-rose-500/25 border-rose-400 text-rose-200 ring-2 ring-rose-400/70 font-extrabold"
+          : isPast
+            ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300/70 line-through"
+            : "bg-slate-950/70 border-slate-800 text-slate-400";
+        return `<button onclick="jumpToDate('${dk}')" title="${dk}" class="py-1.5 rounded-lg border text-[10px] text-center cursor-pointer transition hover:scale-105 ${cls}">${i + 1}</button>`;
+      }).join("");
+
+      document.getElementById("journeyCrossedBadge").textContent = `${crossed} / ${dates.length} days crossed off`;
+    }
+
+    function renderAll() {
+      updateHeroRings();
+      renderDailyTargets();
+      renderActiveRecall();
+      renderRedZone();
+      renderAnalyzer();
+      renderRevisionLog();
+      renderSubjectsGrid();
+      renderJourneyGrid();
+    }
+
+    // Mutations
+    window.jumpToDate = function(dk) {
+      selectedDate = dk;
+      renderAll();
+      window.scrollTo({ top: 380, behavior: "smooth" });
+    };
+
+    window.toggleTaskComplete = function(taskId) {
+      if (selectedDate < TODAY_KEY) return;
+      const list = state.daily[selectedDate] || [];
+      const t = list.find((x) => x.id === taskId);
+      if (!t) return;
+      t.completed = !t.completed;
+      saveState();
+    };
+
+    window.deleteTask = function(taskId) {
+      if (selectedDate < TODAY_KEY) return;
+      state.daily[selectedDate] = (state.daily[selectedDate] || []).filter((x) => x.id !== taskId);
+      saveState();
+      showToast("Target removed");
+    };
+
+    window.toggleSubtarget = function(taskId, idx) {
+      if (selectedDate < TODAY_KEY) return;
+      const t = (state.daily[selectedDate] || []).find((x) => x.id === taskId);
+      if (!t || !t.subtargets[idx]) return;
+      t.subtargets[idx].completed = !t.subtargets[idx].completed;
+      if (t.subtargets.length) t.completed = t.subtargets.every((s) => s.completed);
+      saveState();
+    };
+
+    window.addInlineSubtarget = function(e, taskId) {
+      e.preventDefault();
+      if (selectedDate < TODAY_KEY) return;
+      const input = e.target.querySelector("input");
+      const title = input.value.trim();
+      if (!title) return;
+      const t = (state.daily[selectedDate] || []).find((x) => x.id === taskId);
+      if (!t) return;
+      if (!Array.isArray(t.subtargets)) t.subtargets = [];
+      t.subtargets.push({ id: "st_" + Date.now().toString(36), title, completed: false });
+      t.completed = false;
+      input.value = "";
+      saveState();
+      showToast("Sub-target added");
+    };
+
+    window.addSubjectTopic = function(e, subId) {
+      e.preventDefault();
+      const input = e.target.querySelector("input");
+      const title = input.value.trim();
+      if (!title) return;
+      const sub = state.subjects.find((s) => s.id === subId);
+      if (!sub) return;
+      sub.topics = sub.topics || [];
+      sub.topics.push({ id: "tp_" + Date.now().toString(36), title, completed: false });
+      input.value = "";
+      saveState();
+    };
+
+    window.toggleSubjectTopic = function(subId, idx) {
+      const sub = state.subjects.find((s) => s.id === subId);
+      if (!sub || !sub.topics[idx]) return;
+      sub.topics[idx].completed = !sub.topics[idx].completed;
+      saveState();
+    };
+
+    window.deleteSubjectTopic = function(subId, idx) {
+      const sub = state.subjects.find((s) => s.id === subId);
+      if (!sub) return;
+      sub.topics.splice(idx, 1);
+      saveState();
+    };
+
+    // Event Listeners
+    document.getElementById("addDailyForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (selectedDate < TODAY_KEY) return;
+      const subject = document.getElementById("dailySubjectSelect").value;
+      const title = document.getElementById("dailyTitleInput").value.trim();
+      const note = document.getElementById("dailyNoteInput").value.trim();
+      const rawSubs = document.getElementById("dailySubtargetsInput").value;
+      if (!title) return;
+
+      const subtargets = rawSubs
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((s, i) => ({ id: "st_" + Date.now().toString(36) + "_" + i, title: s, completed: false }));
+
+      ensureHinduPreset(selectedDate);
+      state.daily[selectedDate].push({
+        id: "dt_" + Date.now().toString(36),
+        title,
+        subject,
+        note,
+        completed: false,
+        subtargets
+      });
+
+      document.getElementById("dailyTitleInput").value = "";
+      document.getElementById("dailyNoteInput").value = "";
+      document.getElementById("dailySubtargetsInput").value = "";
+      saveState();
+      showToast("Daily target added");
+    });
+
+    document.getElementById("addSubjectForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("newSubjectName").value.trim();
+      const notes = document.getElementById("newSubjectNotes").value.trim();
+      const color = document.getElementById("newSubjectColor").value;
+      if (!name) return;
+      state.subjects.push({ id: "sub_" + Date.now().toString(36), name, color, notes, topics: [] });
+      document.getElementById("newSubjectName").value = "";
+      document.getElementById("newSubjectNotes").value = "";
+      saveState();
+      showToast("Subject added");
+    });
+
+    document.getElementById("prevDayBtn").addEventListener("click", () => {
+      selectedDate = addDays(selectedDate, -1);
+      renderAll();
+    });
+    document.getElementById("nextDayBtn").addEventListener("click", () => {
+      selectedDate = addDays(selectedDate, 1);
+      renderAll();
+    });
+    document.getElementById("todayBtn").addEventListener("click", () => {
+      selectedDate = TODAY_KEY;
+      renderAll();
+    });
+    document.getElementById("dailyDatePicker").addEventListener("change", (e) => {
+      if (e.target.value) {
+        selectedDate = e.target.value;
+        renderAll();
+      }
+    });
+
+    document.getElementById("revisionSearchInput").addEventListener("input", renderRevisionLog);
+    document.getElementById("revisionSubjectFilter").addEventListener("change", renderRevisionLog);
+
+    // Backup & Restore
+    document.getElementById("backupBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `upsc-2027-backup-${TODAY_KEY}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Backup downloaded");
+    });
+
+    document.getElementById("restoreInput").addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          state = {
+            subjects: Array.isArray(parsed.subjects) ? parsed.subjects : state.subjects,
+            daily: parsed.daily && typeof parsed.daily === "object" ? parsed.daily : state.daily,
+            revisions: parsed.revisions && typeof parsed.revisions === "object" ? parsed.revisions : {},
+            updatedAt: new Date().toISOString()
+          };
+          saveState();
+          showToast("Backup restored");
+        } catch {
+          showToast("Invalid JSON file");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    // Theme Toggle
+    function applyTheme(theme) {
+      const isDark = theme === "dark";
+      document.documentElement.classList.toggle("dark", isDark);
+      document.getElementById("themeIcon").textContent = isDark ? "☀️" : "🌙";
+      localStorage.setItem(THEME_KEY, theme);
+    }
+    applyTheme(localStorage.getItem(THEME_KEY) || "dark");
+    document.getElementById("themeToggle").addEventListener("click", () => {
+      applyTheme(document.documentElement.classList.contains("dark") ? "light" : "dark");
+    });
+
+    // Firebase Firestore (Compat SDK v10.12.2) with defensive fallback
+    function initFirebase() {
+      try {
+        const firebaseConfig = {
+          apiKey: "AIzaSyCuGU6unMqnDAXVJ4eDVard6dDSLIE1N_4",
+          authDomain: "upsc-tracker-2027-57260.firebaseapp.com",
+          projectId: "upsc-tracker-2027-57260",
+          storageBucket: "upsc-tracker-2027-57260.firebasestorage.app",
+          messagingSenderId: "872414872550",
+          appId: "1:872414872550:web:d4b48ffa12ca05a7424c27",
+          measurementId: "G-Z0453TTRDB"
+        };
+        if (!window.firebase) return;
+        const app = firebase.apps.length ? firebase.app() : firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore(app);
+        firestoreDoc = db.collection("upsc_tracker_2027").doc("state");
+        setSyncPill("syncing", "Syncing...");
+
+        firestoreDoc.onSnapshot(
+          (snap) => {
+            isCloudReady = true;
+            if (snap.exists) {
+              const cloudData = snap.data();
+              if (cloudData && cloudData.updatedAt && cloudData.updatedAt > state.updatedAt) {
+                state = {
+                  subjects: Array.isArray(cloudData.subjects) ? cloudData.subjects : state.subjects,
+                  daily: cloudData.daily && typeof cloudData.daily === "object" ? cloudData.daily : state.daily,
+                  revisions: cloudData.revisions && typeof cloudData.revisions === "object" ? cloudData.revisions : {},
+                  updatedAt: cloudData.updatedAt
+                };
+                localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
+                renderAll();
+              }
+            } else {
+              firestoreDoc.set(state).catch(() => {});
+            }
+            setSyncPill("synced", "Synced");
+          },
+          () => {
+            isCloudReady = false;
+            setSyncPill("local", "Local Mode");
+          }
+        );
+      } catch {
+        isCloudReady = false;
+        setSyncPill("local", "Local Mode");
+      }
+    }
+
+    // Boot
+    updateQuote();
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
+    renderAll();
+    initFirebase();
+  </script>
+</body>
+</html>
