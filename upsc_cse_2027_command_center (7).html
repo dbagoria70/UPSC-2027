@@ -1,0 +1,2423 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>UPSC CSE 2027 — Command Center</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Firebase Compat SDK v10.12.2 -->
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      --bg-base: #050811;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #050811;
+      color: #f1f5f9;
+      overflow-x: hidden;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(244, 63, 94, 0.14), transparent 36%),
+        radial-gradient(circle at 86% 14%, rgba(34, 211, 238, 0.12), transparent 38%),
+        radial-gradient(circle at 50% 65%, rgba(99, 102, 241, 0.11), transparent 46%),
+        radial-gradient(circle at 82% 88%, rgba(16, 185, 129, 0.09), transparent 36%);
+      background-attachment: fixed;
+    }
+    html:not(.dark) body {
+      background-color: #f8fafc;
+      color: #0f172a;
+      background-image:
+        radial-gradient(circle at 12% 8%, rgba(244, 63, 94, 0.08), transparent 36%),
+        radial-gradient(circle at 86% 14%, rgba(14, 165, 233, 0.08), transparent 38%),
+        radial-gradient(circle at 50% 65%, rgba(99, 102, 241, 0.07), transparent 46%);
+    }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+    }
+    html:not(.dark) .glass-card {
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(15, 23, 42, 0.1);
+    }
+    .countdown-glow {
+      text-shadow: 0 0 28px rgba(244, 63, 94, 0.45);
+    }
+
+    /* =====================================================================
+       OUT-OF-THE-BOX COLORFUL HOVER, SPOTLIGHT, SHIMMER & CLICK EFFECTS
+       ===================================================================== */
+    @property --aurora-angle {
+      syntax: '<angle>';
+      initial-value: 0deg;
+      inherits: false;
+    }
+
+    @keyframes auroraSpin {
+      to { --aurora-angle: 360deg; }
+    }
+
+    @keyframes shineSweep {
+      0% { transform: translateX(-140%) skewX(-22deg); opacity: 0; }
+      25% { opacity: 0.7; }
+      100% { transform: translateX(240%) skewX(-22deg); opacity: 0; }
+    }
+
+    @keyframes clickPop {
+      0% { transform: scale(1); }
+      35% { transform: scale(0.965); }
+      72% { transform: scale(1.032) translateY(-3px); }
+      100% { transform: scale(1.01) translateY(-2px); }
+    }
+
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.65), 0 0 24px rgba(168, 85, 247, 0.45); }
+      100% { box-shadow: 0 0 0 14px rgba(34, 211, 238, 0), 0 0 0 rgba(168, 85, 247, 0); }
+    }
+
+    /* Base spring transition for every interactive surface */
+    .glass-card,
+    #dailyTargetsList > div,
+    #recallDueList > div,
+    #recallQueuedList > div,
+    #redZoneList > div,
+    #analyzerUnfinished > div,
+    #analyzerPerDay > div,
+    #revisionLogList > div,
+    #subjectsGrid > div,
+    #journeyGrid > button,
+    #timerHrs, #timerMin, #timerSec,
+    button, label, select, input[type="date"] {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.28s ease,
+                  background-color 0.28s ease,
+                  filter 0.28s ease;
+    }
+
+    /* Cursor-tracking spotlight layer */
+    .glass-card,
+    #dailyTargetsList > div,
+    #recallDueList > div,
+    #recallQueuedList > div,
+    #redZoneList > div,
+    #analyzerUnfinished > div,
+    #analyzerPerDay > div,
+    #revisionLogList > div,
+    #subjectsGrid > div {
+      position: relative;
+      overflow: hidden;
+      --mx: 50%;
+      --my: 50%;
+    }
+
+    /* Soft colorful radial aura that tracks the cursor */
+    .glass-card::before,
+    #dailyTargetsList > div::before,
+    #recallDueList > div::before,
+    #recallQueuedList > div::before,
+    #redZoneList > div::before,
+    #analyzerUnfinished > div::before,
+    #analyzerPerDay > div::before,
+    #revisionLogList > div::before,
+    #subjectsGrid > div::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.32s ease;
+      background:
+        radial-gradient(320px circle at var(--mx) var(--my), rgba(34, 211, 238, 0.22), transparent 55%),
+        radial-gradient(240px circle at calc(var(--mx) + 60px) calc(var(--my) - 40px), rgba(244, 63, 94, 0.16), transparent 60%),
+        radial-gradient(260px circle at calc(var(--mx) - 60px) calc(var(--my) + 40px), rgba(168, 85, 247, 0.16), transparent 60%);
+      z-index: 0;
+    }
+
+    /* Diagonal glossy light shimmer sweep */
+    .glass-card::after,
+    #dailyTargetsList > div::after,
+    #recallDueList > div::after,
+    #recallQueuedList > div::after,
+    #redZoneList > div::after,
+    #analyzerUnfinished > div::after,
+    #analyzerPerDay > div::after,
+    #revisionLogList > div::after,
+    #subjectsGrid > div::after {
+      content: "";
+      position: absolute;
+      top: -20%;
+      left: 0;
+      width: 45%;
+      height: 140%;
+      background: linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 255, 255, 0.12) 45%,
+        rgba(34, 211, 238, 0.18) 50%,
+        rgba(168, 85, 247, 0.14) 55%,
+        transparent 100%
+      );
+      transform: translateX(-140%) skewX(-22deg);
+      pointer-events: none;
+      opacity: 0;
+      z-index: 1;
+    }
+
+    /* Keep card content above visual overlays */
+    .glass-card > *,
+    #dailyTargetsList > div > *,
+    #recallDueList > div > *,
+    #recallQueuedList > div > *,
+    #redZoneList > div > *,
+    #analyzerUnfinished > div > *,
+    #analyzerPerDay > div > *,
+    #revisionLogList > div > *,
+    #subjectsGrid > div > * {
+      position: relative;
+      z-index: 2;
+    }
+
+    /* Main Glass Cards — Animated Multi-Color Glow on Hover */
+    .glass-card:hover {
+      transform: translateY(-5px) scale(1.008);
+      border-color: rgba(34, 211, 238, 0.55);
+      box-shadow:
+        0 20px 44px -12px rgba(0, 0, 0, 0.65),
+        0 0 22px -4px rgba(34, 211, 238, 0.32),
+        0 0 38px -8px rgba(168, 85, 247, 0.25),
+        0 0 54px -12px rgba(244, 63, 94, 0.20);
+      z-index: 10;
+    }
+
+    .glass-card:hover::before,
+    #dailyTargetsList > div:hover::before,
+    #recallDueList > div:hover::before,
+    #recallQueuedList > div:hover::before,
+    #redZoneList > div:hover::before,
+    #analyzerUnfinished > div:hover::before,
+    #analyzerPerDay > div:hover::before,
+    #revisionLogList > div:hover::before,
+    #subjectsGrid > div:hover::before {
+      opacity: 1;
+    }
+
+    .glass-card:hover::after {
+      animation: shineSweep 0.85s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Inner cards (tasks, recall, red zone, analyzer, revision log, subjects) */
+    #dailyTargetsList > div:hover,
+    #recallDueList > div:hover,
+    #recallQueuedList > div:hover,
+    #analyzerUnfinished > div:hover,
+    #analyzerPerDay > div:hover,
+    #revisionLogList > div:hover,
+    #subjectsGrid > div:hover {
+      transform: translateY(-4px) scale(1.022);
+      border-color: rgba(34, 211, 238, 0.65);
+      box-shadow:
+        0 16px 32px -10px rgba(0, 0, 0, 0.65),
+        0 0 18px -2px rgba(34, 211, 238, 0.38),
+        0 0 28px -6px rgba(168, 85, 247, 0.32);
+      z-index: 20;
+    }
+
+    /* Red Zone gets a fiery crimson-to-amber neon aura */
+    #redZoneList > div:hover {
+      transform: translateY(-4px) scale(1.022);
+      border-color: rgba(251, 113, 133, 0.85);
+      box-shadow:
+        0 16px 32px -10px rgba(0, 0, 0, 0.65),
+        0 0 22px -2px rgba(244, 63, 94, 0.55),
+        0 0 36px -6px rgba(251, 191, 36, 0.35);
+      z-index: 20;
+    }
+
+    #dailyTargetsList > div:hover::after,
+    #recallDueList > div:hover::after,
+    #recallQueuedList > div:hover::after,
+    #redZoneList > div:hover::after,
+    #analyzerUnfinished > div:hover::after,
+    #analyzerPerDay > div:hover::after,
+    #revisionLogList > div:hover::after,
+    #subjectsGrid > div:hover::after {
+      animation: shineSweep 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Sub-targets and subject topic rows slide & glow */
+    #dailyTargetsList > div div.rounded-xl:hover,
+    #subjectsGrid > div div.rounded-xl:hover {
+      transform: translateX(5px) scale(1.02);
+      border-color: rgba(52, 211, 153, 0.75);
+      background: linear-gradient(90deg, rgba(16, 185, 129, 0.14), rgba(34, 211, 238, 0.12), rgba(15, 23, 42, 0.9));
+      box-shadow: 0 8px 20px -6px rgba(16, 185, 129, 0.35);
+    }
+
+    /* Live Timer boxes pop with rainbow glow */
+    #timerHrs:hover, #timerMin:hover, #timerSec:hover {
+      transform: scale(1.18);
+      filter: brightness(1.25) drop-shadow(0 0 12px currentColor);
+    }
+
+    /* Per-Target Study Timer Box — Colorful Hover Pop-Out Effect */
+    .study-timer-box {
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  box-shadow 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+                  border-color 0.28s ease,
+                  background-color 0.28s ease;
+    }
+    .study-timer-box:hover {
+      transform: translateY(-4px) scale(1.04);
+      border-color: rgba(34, 211, 238, 0.85) !important;
+      box-shadow:
+        0 14px 30px -8px rgba(0, 0, 0, 0.65),
+        0 0 20px -2px rgba(34, 211, 238, 0.50),
+        0 0 32px -6px rgba(168, 85, 247, 0.42),
+        0 0 42px -10px rgba(244, 63, 94, 0.35);
+      z-index: 30;
+    }
+    .study-timer-running {
+      border-color: rgba(52, 211, 153, 0.85) !important;
+      box-shadow: 0 0 20px -4px rgba(16, 185, 129, 0.55);
+    }
+
+    /* Buttons get energetic hover lift & glow */
+    button:hover:not(#journeyGrid > button) {
+      transform: translateY(-2px) scale(1.04);
+      filter: brightness(1.15);
+      box-shadow: 0 10px 22px -8px rgba(34, 211, 238, 0.45);
+    }
+
+    /* Journey Grid cells pop out with vibrant neon bloom */
+    #journeyGrid > button:hover {
+      transform: translateY(-4px) scale(1.32) rotate(-2deg);
+      border-color: #22d3ee !important;
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.65), rgba(168, 85, 247, 0.65), rgba(34, 211, 238, 0.65)) !important;
+      color: #ffffff !important;
+      box-shadow: 0 10px 24px -4px rgba(34, 211, 238, 0.6), 0 0 16px rgba(244, 63, 94, 0.55);
+      z-index: 40;
+    }
+
+    /* Click pop-up bounce + neon ripple ring */
+    .pop-clicked {
+      animation: clickPop 0.32s cubic-bezier(0.22, 1, 0.36, 1), pulseRing 0.55s ease-out;
+      border-color: rgba(34, 211, 238, 0.85) !important;
+      z-index: 35 !important;
+    }
+
+    /* Clickable cursor hint */
+    #dailyTargetsList > div,
+    #recallDueList > div,
+    #recallQueuedList > div,
+    #redZoneList > div,
+    #analyzerUnfinished > div,
+    #analyzerPerDay > div,
+    #revisionLogList > div,
+    #subjectsGrid > div {
+      cursor: pointer;
+    }
+
+    /* Full-Screen Focus Timer Overlay (inspired by glowing coral-orange ring) */
+    #focusTimerOverlay {
+      background:
+        radial-gradient(circle at 50% 42%, rgba(30, 58, 95, 0.94), rgba(10, 18, 34, 0.98) 60%, rgba(5, 8, 17, 0.995) 100%);
+      backdrop-filter: blur(22px);
+      -webkit-backdrop-filter: blur(22px);
+    }
+    .focus-ring-glow {
+      filter: drop-shadow(0 0 10px rgba(251, 146, 60, 0.72)) drop-shadow(0 0 22px rgba(244, 63, 94, 0.55));
+    }
+    .focus-inner-disc {
+      background: radial-gradient(circle at 35% 30%, rgba(56, 97, 140, 0.42), rgba(15, 23, 42, 0.85) 72%);
+      box-shadow:
+        inset 0 2px 14px rgba(148, 163, 184, 0.16),
+        0 12px 36px rgba(0, 0, 0, 0.55);
+    }
+    body.focus-locked {
+      overflow: hidden !important;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.35); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen transition-colors duration-200">
+  <div class="max-w-6xl mx-auto px-3 sm:px-6 pb-20 pt-4 sm:pt-6 space-y-6">
+
+    <!-- A. Top Header Bar -->
+    <header class="glass-card rounded-2xl px-4 py-3.5 flex flex-col md:flex-row md:items-center md:justify-between gap-3 shadow-lg">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-gradient-to-br from-rose-500 via-indigo-600 to-cyan-500 text-white flex items-center justify-center font-extrabold text-sm tracking-tight shadow-md shadow-indigo-500/30">
+          IAS
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-black tracking-tight leading-tight">
+            UPSC CSE <span class="bg-gradient-to-r from-rose-400 via-amber-300 to-cyan-400 bg-clip-text text-transparent">2027</span>
+          </h1>
+          <p class="text-[11px] font-mono tracking-wider text-slate-400 dark:text-slate-400 uppercase">
+            COMMAND CENTER • SUB-TARGETS • STRICT LOCK
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <div id="syncPill" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30">
+          <span id="syncDot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span id="syncText">Local Mode</span>
+        </div>
+
+        <button id="backupBtn" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-300 border border-cyan-400/30 transition cursor-pointer">
+          <span>⬇️</span> Backup
+        </button>
+
+        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-violet-500/15 hover:bg-violet-500/25 text-violet-300 border border-violet-400/30 transition cursor-pointer">
+          <span>⬆️</span> Restore
+          <input type="file" id="restoreInput" accept=".json,application/json" class="hidden" />
+        </label>
+
+        <button id="themeToggle" class="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700/80 text-amber-300 border border-slate-700 transition cursor-pointer" title="Toggle Light/Dark Theme" aria-label="Toggle theme">
+          <span id="themeIcon">☀️</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- B. Daily Motivational Quote Banner -->
+    <section class="glass-card rounded-2xl px-4 sm:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5 border-l-4 border-l-amber-400">
+      <div class="flex items-start sm:items-center gap-3 min-w-0">
+        <span class="text-xl shrink-0">⚡</span>
+        <div class="min-w-0">
+          <p id="dailyQuoteText" class="text-sm font-semibold text-slate-100 dark:text-slate-100"></p>
+          <p id="dailyQuoteAuthor" class="text-xs font-mono text-cyan-400 mt-0.5"></p>
+        </div>
+      </div>
+      <span id="dailyQuoteBadge" class="self-start sm:self-center shrink-0 px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-400/30">
+        DAILY QUOTE • 2026-12-30
+      </span>
+    </section>
+
+    <!-- C. Two-Column Hero Section (Countdown & Completion Ring) -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <!-- Left Card: Exam Countdown -->
+      <div class="lg:col-span-7 glass-card rounded-3xl p-5 sm:p-6 border border-rose-500/30 relative overflow-hidden">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono font-bold bg-rose-500/15 text-rose-300 border border-rose-500/35">
+            <span class="w-2 h-2 rounded-full bg-rose-500 animate-ping"></span>
+            HIGH URGENCY • EXAM COUNTDOWN
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/35">
+            🎯 Sunday, 23 May 2027
+          </span>
+        </div>
+
+        <p id="heroDateUppercase" class="text-xs font-mono tracking-widest text-slate-400 uppercase mb-2"></p>
+
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-5">
+          <div class="flex items-baseline gap-3">
+            <span id="daysLeftValue" class="text-6xl sm:text-7xl font-black font-mono text-rose-500 countdown-glow leading-none">143</span>
+            <div class="font-mono">
+              <div class="text-lg sm:text-xl font-extrabold text-rose-300 leading-none">DAYS</div>
+              <div class="text-xs font-bold text-slate-400 tracking-widest mt-1">LEFT</div>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 font-mono">
+            <div class="px-3 py-2 rounded-2xl bg-rose-950/50 border border-rose-500/35 text-center min-w-[68px]">
+              <div id="timerHrs" class="text-2xl font-extrabold text-rose-300">00</div>
+              <div class="text-[10px] text-rose-400/80 uppercase">HRS</div>
+            </div>
+            <span class="text-xl font-bold text-rose-400">:</span>
+            <div class="px-3 py-2 rounded-2xl bg-amber-950/40 border border-amber-500/35 text-center min-w-[68px]">
+              <div id="timerMin" class="text-2xl font-extrabold text-amber-300">00</div>
+              <div class="text-[10px] text-amber-400/80 uppercase">MIN</div>
+            </div>
+            <span class="text-xl font-bold text-amber-400">:</span>
+            <div class="px-3 py-2 rounded-2xl bg-cyan-950/40 border border-cyan-500/35 text-center min-w-[68px]">
+              <div id="timerSec" class="text-2xl font-extrabold text-cyan-300">00</div>
+              <div class="text-[10px] text-cyan-400/80 uppercase">SEC</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Card: Completion Ring & Streak -->
+      <div class="lg:col-span-5 glass-card rounded-3xl p-5 sm:p-6 border border-cyan-500/30 flex flex-col justify-between gap-4">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-extrabold tracking-wide uppercase text-cyan-300">TODAY'S COMPLETION RING</h2>
+            <p class="text-xs text-slate-400">Task-specific progress for today</p>
+          </div>
+          <span id="streakBadge" class="inline-flex items-center gap-1 px-3 py-1 rounded-full text-xs font-mono font-bold bg-gradient-to-r from-orange-500/20 to-amber-500/20 text-amber-300 border border-amber-400/40">
+            🔥 0d Streak
+          </span>
+        </div>
+
+        <div class="flex items-center gap-4">
+          <div class="relative w-24 h-24 shrink-0">
+            <svg class="w-24 h-24 -rotate-90" viewBox="0 0 100 100">
+              <defs>
+                <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#22d3ee" />
+                  <stop offset="100%" stop-color="#6366f1" />
+                </linearGradient>
+              </defs>
+              <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="10" />
+              <circle id="ringProgress" cx="50" cy="50" r="40" fill="none" stroke="url(#ringGrad)" stroke-width="10" stroke-linecap="round" stroke-dasharray="251.2" stroke-dashoffset="251.2" />
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center font-mono">
+              <span id="ringPctText" class="text-lg font-extrabold text-cyan-300">0%</span>
+              <span class="text-[9px] text-slate-400">TODAY</span>
+            </div>
+          </div>
+          <div class="min-w-0">
+            <p id="ringHeadline" class="text-sm font-extrabold text-emerald-300"></p>
+            <p class="text-xs text-slate-400 mt-1">Past days are locked permanently. Finish today's targets & sub-targets before midnight.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-2 font-mono text-center">
+          <div class="rounded-xl p-2 bg-cyan-500/10 border border-cyan-500/25">
+            <div class="text-[10px] text-cyan-300">TODAY</div>
+            <div id="miniTodayPct" class="text-sm font-extrabold text-white">0%</div>
+          </div>
+          <div class="rounded-xl p-2 bg-indigo-500/10 border border-indigo-500/25">
+            <div class="text-[10px] text-indigo-300">ALL DAYS</div>
+            <div id="miniAllPct" class="text-sm font-extrabold text-white">0%</div>
+          </div>
+          <div class="rounded-xl p-2 bg-emerald-500/10 border border-emerald-500/25">
+            <div class="text-[10px] text-emerald-300">CORE TOPICS</div>
+            <div id="miniCorePct" class="text-sm font-extrabold text-white">0%</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- D. Daily Targets Section -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-indigo-500/25 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <span class="text-indigo-400">🎯</span> Daily Targets
+          </h2>
+          <p class="text-xs text-slate-400">Daily-only execution with independent sub-targets & strict past-day lock.</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2 font-mono">
+          <button id="prevDayBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700 cursor-pointer">← Prev</button>
+          <input type="date" id="dailyDatePicker" class="px-3 py-1.5 rounded-xl bg-slate-900 text-xs font-bold border border-slate-700 text-cyan-300" />
+          <button id="todayBtn" class="px-3 py-1.5 rounded-xl bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 text-xs font-bold border border-indigo-400/35 cursor-pointer">Today</button>
+          <button id="nextDayBtn" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold border border-slate-700 cursor-pointer">Next →</button>
+          <span id="dayCounterBadge" class="px-3 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-300 text-xs font-bold border border-emerald-500/30">0 / 0 (0%)</span>
+        </div>
+      </div>
+
+      <!-- Locked Past-Day Banner -->
+      <div id="pastLockBanner" class="hidden rounded-2xl px-4 py-3 bg-rose-950/60 border border-rose-500/50 text-rose-200 text-xs font-semibold flex items-center gap-2">
+        <span class="px-2 py-0.5 rounded bg-rose-600 text-white font-mono text-[10px] font-extrabold">LOCKED (Past Day)</span>
+        <span>This day is permanently locked. Checkboxes, editing, deletion, and adding targets are disabled.</span>
+      </div>
+
+      <!-- Selected Day Pie Chart Snapshot (Shown automatically for Past Days) -->
+      <div id="pastDayPieCard" class="hidden rounded-2xl p-4 sm:p-5 bg-slate-900/75 border border-cyan-500/30 flex flex-col sm:flex-row items-center gap-5">
+        <div class="relative w-32 h-32 shrink-0">
+          <svg viewBox="0 0 120 120" class="w-32 h-32 -rotate-90 drop-shadow-md">
+            <circle cx="60" cy="60" r="46" fill="none" stroke="rgba(148,163,184,0.16)" stroke-width="16" />
+            <circle id="pastDayPieCompleted" cx="60" cy="60" r="46" fill="none" stroke="#10b981" stroke-width="16" stroke-dasharray="0 289.03" stroke-dashoffset="0" stroke-linecap="butt" class="transition-all duration-500" />
+            <circle id="pastDayPieMissed" cx="60" cy="60" r="46" fill="none" stroke="#f43f5e" stroke-width="16" stroke-dasharray="0 289.03" stroke-dashoffset="0" stroke-linecap="butt" class="transition-all duration-500" />
+          </svg>
+          <div class="absolute inset-0 flex flex-col items-center justify-center font-mono">
+            <span id="pastDayPiePct" class="text-xl font-black text-white leading-none">0%</span>
+            <span class="text-[9px] text-slate-400 uppercase mt-0.5">DONE</span>
+          </div>
+        </div>
+        <div class="flex-1 w-full space-y-2.5">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-extrabold text-cyan-300 font-mono uppercase tracking-wide">
+              Day Performance Pie Chart • <span id="pastDayPieDate" class="text-white"></span>
+            </h3>
+            <span id="pastDayPieStatus" class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold"></span>
+          </div>
+          <p id="pastDayPieSummary" class="text-xs text-slate-400"></p>
+          <div class="flex flex-wrap items-center gap-4 text-xs font-mono">
+            <span class="inline-flex items-center gap-1.5 text-emerald-300">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+              Completed: <strong id="pastDayPieDoneCount">0</strong>
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-rose-300">
+              <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>
+              Missed: <strong id="pastDayPieMissedCount">0</strong>
+            </span>
+            <span class="inline-flex items-center gap-1.5 text-slate-300">
+              <span class="w-2.5 h-2.5 rounded-full bg-slate-500"></span>
+              Total: <strong id="pastDayPieTotalCount">0</strong>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Add Daily Target Form (Hidden on past days) -->
+      <form id="addDailyForm" class="grid grid-cols-1 md:grid-cols-12 gap-2.5 p-3.5 rounded-2xl bg-slate-900/70 border border-slate-800">
+        <select id="dailySubjectSelect" class="md:col-span-3 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-cyan-300 focus:outline-none focus:border-cyan-400"></select>
+        <input id="dailyTitleInput" type="text" required placeholder="Target title (e.g., Polity Revision)" class="md:col-span-3 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs focus:outline-none focus:border-indigo-400" />
+        <input id="dailyNoteInput" type="text" placeholder="Note (optional)" class="md:col-span-2 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs focus:outline-none focus:border-indigo-400" />
+        <input id="dailySubtargetsInput" type="text" placeholder="Sub-targets (comma-separated)" class="md:col-span-3 px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 text-xs focus:outline-none focus:border-emerald-400" />
+        <button type="submit" class="md:col-span-1 px-3 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:opacity-95 text-white text-xs font-extrabold cursor-pointer">＋ Add</button>
+      </form>
+
+      <!-- Daily Targets Container -->
+      <div id="dailyTargetsList" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+    </section>
+
+    <!-- D2. Today's Study Time Square Box & Live Per-Target Breakdown -->
+    <section class="grid grid-cols-1 sm:grid-cols-12 gap-4">
+      <div class="sm:col-span-4 glass-card study-timer-box rounded-3xl p-5 border border-cyan-500/40 flex flex-col items-center justify-center text-center aspect-auto sm:aspect-square max-h-60">
+        <span class="text-[11px] font-mono font-bold uppercase tracking-widest text-cyan-300">Today's Study Time</span>
+        <div id="todayStudyTotalDisplay" class="text-4xl sm:text-5xl font-black font-mono bg-gradient-to-r from-cyan-300 via-emerald-300 to-amber-300 bg-clip-text text-transparent mt-2">0h 0m</div>
+        <div id="todayStudyMinsDisplay" class="text-xs font-mono font-bold text-amber-300 mt-1">0 mins</div>
+        <div id="todayStudyExactDisplay" class="text-[11px] font-mono text-slate-400 mt-0.5">00:00:00 total</div>
+        <span id="todayStudyStatusBadge" class="mt-3 px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-slate-800/80 text-slate-300 border border-slate-700">No timer running</span>
+      </div>
+      <div class="sm:col-span-8 glass-card rounded-3xl p-5 border border-emerald-500/30 flex flex-col justify-between gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="text-sm font-extrabold font-mono uppercase tracking-wide text-emerald-300">Daily Study Time Breakdown</h3>
+            <p class="text-xs text-slate-400">Live per-target hours & minutes for <span id="studyBreakdownDate" class="font-mono text-white"></span></p>
+          </div>
+          <span id="studyBreakdownTotalBadge" class="px-3 py-1 rounded-full text-xs font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">0h 0m (0 mins)</span>
+        </div>
+        <div id="studyBreakdownList" class="space-y-2 max-h-36 overflow-y-auto pr-1"></div>
+        <!-- X/Y Axis Graphical Representation for Daily Study Time Breakdown -->
+        <div class="pt-2 border-t border-slate-800/80">
+          <div class="flex items-center justify-between text-[10px] font-mono text-slate-400 mb-1">
+            <span>Y-Axis: Study Minutes</span>
+            <span>X-Axis: Daily Targets</span>
+          </div>
+          <div id="studyBreakdownXYChart" class="w-full overflow-x-auto"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- E. Active Recall / Revision Taskbar (Separate from Daily Targets) -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-emerald-500/30 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <span class="text-emerald-400">🧠</span> Active Recall / Revision Taskbar
+          </h2>
+          <p class="text-xs text-slate-400">
+            Separate from Daily Targets. Sub-targets completed on day <span class="font-mono text-cyan-300">D</span> are scheduled for <span class="font-mono text-emerald-300">D+1</span> with a checkbox and automatically roll over until checked off.
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2 font-mono text-xs">
+          <span id="recallDueBadge" class="px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/35 font-bold">Due Today: 0</span>
+          <span id="recallQueuedBadge" class="px-3 py-1 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/35 font-bold">Queued Tomorrow: 0</span>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Due Today (With Right-Side Checkbox) -->
+        <div class="rounded-2xl p-4 bg-slate-900/70 border border-emerald-500/30 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-mono font-extrabold uppercase tracking-wider text-emerald-300">Due Today — Active Recall</h3>
+            <span id="recallDueDateLabel" class="text-[11px] font-mono text-slate-400"></span>
+          </div>
+          <div id="recallDueList" class="space-y-2"></div>
+        </div>
+
+        <!-- Queued for Tomorrow (No Checkbox Today) -->
+        <div class="rounded-2xl p-4 bg-slate-900/70 border border-cyan-500/25 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-mono font-extrabold uppercase tracking-wider text-cyan-300">Queued for Tomorrow (Next-Day Recall)</h3>
+            <span id="recallQueuedDateLabel" class="text-[11px] font-mono text-slate-400"></span>
+          </div>
+          <div id="recallQueuedList" class="space-y-2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- F. Red Zone — Missed Targets & Topics (Strict Past-Day Filter) -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-rose-500/40 space-y-3.5">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2 text-rose-400">
+            <span>🚨</span> Red Zone — Missed Targets & Topics
+          </h2>
+          <p class="text-xs text-slate-400">Only shows targets missed on past days (before today)</p>
+        </div>
+        <span id="hindu7dBadge" class="self-start md:self-center px-3 py-1 rounded-full text-xs font-mono font-bold bg-rose-500/15 text-rose-300 border border-rose-500/40">
+          📰 The Hindu (7d): 0 missed
+        </span>
+      </div>
+      <div id="redZoneList" class="space-y-2.5"></div>
+    </section>
+
+    <!-- G. Analyzer & Report Portal -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-violet-500/30 space-y-4">
+      <div>
+        <h2 class="text-lg font-extrabold flex items-center gap-2">
+          <span class="text-violet-400">📊</span> Analyzer & Report Portal
+        </h2>
+        <p class="text-xs text-slate-400">Subject consistency, recent unfinished backlog (past 2–3 days only), and independent daily percentages.</p>
+      </div>
+
+      <!-- Visual Charts Row: Pie Chart + X/Y Performance Growth Graph -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 rounded-2xl p-4 bg-slate-900/70 border border-slate-800 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h3 class="text-xs font-mono font-bold uppercase text-emerald-300">Completed Subjects Pie Chart</h3>
+            <span id="pieTotalBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">0 done</span>
+          </div>
+          <div id="analyzerPieChart" class="flex flex-col sm:flex-row items-center gap-4"></div>
+        </div>
+
+        <div class="lg:col-span-7 rounded-2xl p-4 bg-slate-900/70 border border-slate-800 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-xs font-mono font-bold uppercase text-cyan-300">Daily Performance Growth Graph (X: Date • Y: %)</h3>
+            <div class="flex items-center gap-2 text-[10px] font-mono">
+              <span class="inline-flex items-center gap-1 text-emerald-300"><span class="w-2 h-2 rounded-full bg-emerald-400"></span>High (≥75%)</span>
+              <span class="inline-flex items-center gap-1 text-amber-300"><span class="w-2 h-2 rounded-full bg-amber-400"></span>Mid (40–74%)</span>
+              <span class="inline-flex items-center gap-1 text-rose-300"><span class="w-2 h-2 rounded-full bg-rose-400"></span>Low (&lt;40%)</span>
+            </div>
+          </div>
+          <div id="analyzerGrowthChart" class="w-full overflow-x-auto"></div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="rounded-2xl p-4 bg-slate-900/70 border border-slate-800 space-y-3">
+          <h3 class="text-xs font-mono font-bold uppercase text-violet-300">Most-Completed Subjects</h3>
+          <div id="analyzerSubjects" class="space-y-2.5"></div>
+        </div>
+
+        <div class="rounded-2xl p-4 bg-slate-900/70 border border-slate-800 space-y-3">
+          <h3 class="text-xs font-mono font-bold uppercase text-amber-300">Unfinished (Past 2–3 Days)</h3>
+          <div id="analyzerUnfinished" class="space-y-2"></div>
+        </div>
+
+        <div class="rounded-2xl p-4 bg-slate-900/70 border border-slate-800 space-y-3">
+          <h3 class="text-xs font-mono font-bold uppercase text-cyan-300">Per-Day Task-Specific %</h3>
+          <div id="analyzerPerDay" class="space-y-2"></div>
+        </div>
+      </div>
+
+      <!-- Daily Study Time Graphical Analyzer (SVG Bar Chart) -->
+      <div class="rounded-2xl p-4 bg-slate-900/70 border border-emerald-500/30 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-mono font-bold uppercase text-emerald-300">Daily Study Time Graphical Analyzer (X: Date • Y: Minutes / Hours)</h3>
+          <span id="studyAnalyzerTotalBadge" class="text-[10px] font-mono px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">0h 0m total</span>
+        </div>
+        <div id="analyzerStudyChart" class="w-full overflow-x-auto"></div>
+      </div>
+    </section>
+
+    <!-- H. Sub-Target Revision Log (Lifetime History) -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-amber-500/30 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <span class="text-amber-400">📜</span> Sub-Target Revision Log
+          </h2>
+          <p class="text-xs text-slate-400">Lifetime index of every sub-target, revision count, and exact completed/planned dates.</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="revisionSearchInput" type="text" placeholder="Search topic (e.g., Tiger Reserve)..." class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs focus:outline-none focus:border-amber-400" />
+          <select id="revisionSubjectFilter" class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold text-amber-300"></select>
+        </div>
+      </div>
+      <div id="revisionLogList" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+    </section>
+
+    <!-- I. Core Subjects Mastery (Sub-Topic Checklists Only) -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-cyan-500/25 space-y-4">
+      <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <span class="text-cyan-400">📚</span> Core Subjects Mastery
+          </h2>
+          <p class="text-xs text-slate-400">Sub-topic checklists only — no subject-level completion checkboxes.</p>
+        </div>
+
+        <form id="addSubjectForm" class="flex flex-wrap items-center gap-2">
+          <input id="newSubjectName" type="text" required placeholder="New subject name..." class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+          <input id="newSubjectNotes" type="text" placeholder="Notes / booklist..." class="px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs" />
+          <select id="newSubjectColor" class="px-2.5 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs font-semibold">
+            <option value="blue">Blue</option>
+            <option value="emerald">Emerald</option>
+            <option value="cyan">Cyan</option>
+            <option value="violet">Violet</option>
+            <option value="amber">Amber</option>
+            <option value="rose">Rose</option>
+          </select>
+          <button type="submit" class="px-3.5 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-extrabold cursor-pointer">＋ Subject</button>
+        </form>
+      </div>
+
+      <div id="subjectsGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5"></div>
+    </section>
+
+    <!-- J. 147-Day Crossed-Off Journey Grid -->
+    <section class="glass-card rounded-3xl p-5 sm:p-6 border border-rose-500/30 space-y-4">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+        <div>
+          <h2 class="text-lg font-extrabold flex items-center gap-2">
+            <span class="text-rose-400">🗓️</span> 147-Day Crossed-Off Journey Grid
+          </h2>
+          <p class="text-xs text-slate-400">2026-12-28 → 2027-05-23 • Past days crossed off, today highlighted, future days queued.</p>
+        </div>
+        <span id="journeyCrossedBadge" class="self-start sm:self-center px-3.5 py-1.5 rounded-full text-xs font-mono font-extrabold bg-rose-500/15 text-rose-300 border border-rose-500/40">
+          0 / 147 days crossed off
+        </span>
+      </div>
+      <div id="journeyGrid" class="grid grid-cols-7 sm:grid-cols-14 md:grid-cols-21 gap-1.5 font-mono"></div>
+    </section>
+
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2.5 rounded-full bg-slate-900 text-cyan-300 border border-cyan-500/40 text-xs font-mono font-bold shadow-2xl"></div>
+
+  <!-- Full-Screen Focus Timer Modal (Locks App Until Paused or Finished) -->
+  <div id="focusTimerOverlay" class="hidden fixed inset-0 z-[100] flex flex-col items-center justify-center p-5 text-center select-none">
+    <div class="max-w-md w-full flex flex-col items-center gap-6">
+      <div class="space-y-1.5">
+        <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono font-bold uppercase tracking-widest bg-amber-500/15 text-amber-300 border border-amber-400/35">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-ping"></span>
+          Focus Mode Active • App Locked
+        </span>
+        <div id="focusTimerSubject" class="text-xs font-mono font-bold uppercase tracking-widest text-cyan-300 mt-2">CSAT</div>
+        <h2 id="focusTimerTitle" class="text-2xl sm:text-3xl font-black tracking-tight text-white">Maths</h2>
+        <p id="focusTimerDate" class="text-[11px] font-mono text-slate-400">2027-01-02</p>
+      </div>
+
+      <!-- Creative Glowing Coral-Orange Circular Timer -->
+      <div class="relative w-64 h-64 sm:w-72 sm:h-72 flex items-center justify-center">
+        <svg class="w-full h-full -rotate-90" viewBox="0 0 240 240">
+          <defs>
+            <linearGradient id="focusArcGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+              <stop offset="0%" stop-color="#fdba74" />
+              <stop offset="50%" stop-color="#fb923c" />
+              <stop offset="100%" stop-color="#fb7185" />
+            </linearGradient>
+          </defs>
+          <!-- Outer subtle track ring -->
+          <circle cx="120" cy="120" r="108" fill="none" stroke="rgba(148, 163, 184, 0.14)" stroke-width="2" />
+          <circle cx="120" cy="120" r="98" fill="none" stroke="rgba(148, 163, 184, 0.14)" stroke-width="10" />
+          <!-- Glowing animated coral-orange arc (60-second sweep) -->
+          <circle id="focusTimerArc" cx="120" cy="120" r="98" fill="none" stroke="url(#focusArcGrad)" stroke-width="10" stroke-linecap="round" stroke-dasharray="615.75" stroke-dashoffset="150" class="focus-ring-glow transition-all duration-700 ease-linear" />
+        </svg>
+        <!-- Inner frosted dark-blue disc -->
+        <div class="absolute w-44 h-44 sm:w-48 sm:h-48 rounded-full focus-inner-disc border border-slate-400/20 flex flex-col items-center justify-center px-3">
+          <div id="focusTimerMainDisplay" class="font-mono font-black text-4xl sm:text-5xl text-white tracking-tight leading-none">00:00</div>
+          <div id="focusTimerSubLabel" class="font-mono text-[10px] tracking-[0.2em] text-slate-300/80 uppercase mt-2">MINUTES : SECONDS</div>
+        </div>
+      </div>
+
+      <!-- Pause & Finish Controls (Required to Unlock the App) -->
+      <div class="flex flex-wrap items-center justify-center gap-3 w-full">
+        <button id="focusPauseBtn" onclick="pauseActiveFocusTimer()" class="flex-1 min-w-[140px] px-5 py-3.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 text-amber-200 border border-amber-400/50 font-mono text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer shadow-lg shadow-amber-900/30">
+          ⏸ Pause &amp; Unlock
+        </button>
+        <button id="focusFinishBtn" onclick="finishActiveFocusTimer()" class="flex-1 min-w-[140px] px-5 py-3.5 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:opacity-95 text-slate-950 font-mono text-xs sm:text-sm font-extrabold uppercase tracking-wider cursor-pointer shadow-lg shadow-emerald-900/40">
+          ✓ Finish Target
+        </button>
+      </div>
+      <p class="text-[11px] font-mono text-slate-400 max-w-sm">
+        To access other sections of the Command Center, pause or finish your active study target.
+      </p>
+    </div>
+  </div>
+
+  <script>
+    // Embedded Initial Data (DEFAULT_STATE)
+    const DEFAULT_STATE = {
+      subjects: [
+        { id: "sub_polity", name: "Polity", color: "blue", notes: "Laxmikanth + PYQs + Current Updates", topics: [] },
+        { id: "sub_economics", name: "Economics", color: "emerald", notes: "Macro, Budget, Survey & Concepts", topics: [] },
+        { id: "id_my6q6ytr_ubir", name: "Environment", color: "cyan", notes: "", topics: [] },
+        { id: "id_my6q85v7_1bdz", name: "The HINDU", color: "violet", notes: "", topics: [] },
+        { id: "id_my6q96e9_ulht", name: "CSAT", color: "blue", notes: "", topics: [] },
+        { id: "id_my6qcfgn_yiw3", name: "Ancient History", color: "blue", notes: "", topics: [] },
+        { id: "id_my6qcqqa_ylbr", name: "Medieval History", color: "emerald", notes: "", topics: [] },
+        { id: "id_my6qcvcn_isab", name: "Modern History", color: "amber", notes: "", topics: [] },
+        { id: "id_my6qczkz_4o0x", name: "Art and culture", color: "rose", notes: "", topics: [] },
+        { id: "id_my6qdcam_0cq0", name: "Physical Geography", color: "cyan", notes: "", topics: [] },
+        { id: "id_my6qdkki_liir", name: "Indian Geography", color: "violet", notes: "", topics: [] },
+        { id: "id_my6qdtig_xi64", name: "World Map", color: "blue", notes: "", topics: [] }
+      ],
+      daily: {
+        "2026-12-28": [
+          { id: "id_my6q7m1j_bbw4", title: "Environment", subject: "Environment", note: "National parks, wetland revision and other things.", completed: true, subtargets: [], studySeconds: 0 },
+          { id: "id_my6q8uy8_v7ge", title: "Today's The Hindu", subject: "The HINDU", note: "28 Dec 2026", completed: true, subtargets: [], studySeconds: 0 },
+          { id: "id_my6q9nve_kd6w", title: "Basic Maths 2 H", subject: "CSAT", note: "", completed: true, subtargets: [], studySeconds: 0 },
+          { id: "id_my6qfg80_ut8c", title: "Anicent History lecture", subject: "Ancient History", note: "", completed: false, subtargets: [], studySeconds: 0 }
+        ],
+        "2026-12-29": [
+          { id: "id_my86rz5w_x7og", title: "Maths", subject: "CSAT", note: "Basic", completed: true, subtargets: [], studySeconds: 0 },
+          { id: "id_my86s899_mp8k", title: "ENVIRONMENT", subject: "Environment", note: "Revision", completed: true, subtargets: [{ id: "id_my8qt0jm_f854", title: "Tiger Reserve", completed: true }], studySeconds: 0 },
+          { id: "id_my86sray_h8lf", title: "THE HINDU", subject: "Ancient History", note: "Anicent History YT LEC", completed: true, subtargets: [], studySeconds: 0 },
+          { id: "id_my86tdt1_tng9", title: "Ancient History", subject: "Ancient History", note: "Lecture YT", completed: true, subtargets: [{ id: "id_my90q4d4_49rf", title: "Lecture 1 - Importance of Ancient Indian History", completed: true }], studySeconds: 0 }
+        ],
+        "2026-12-30": [
+          { id: "preset_hindu_2026-12-30", title: "The Hindu Newspaper", subject: "The HINDU", note: "Daily preset target", completed: true, subtargets: [], studySeconds: 0 },
+          {
+            id: "id_my8qfg2j_iot1",
+            title: "ENVIRONMENT",
+            subject: "Environment",
+            note: "",
+            completed: true,
+            studySeconds: 0,
+            subtargets: [
+              { id: "id_my8ququa_p4gu", title: "Tiger reserve Revision", completed: true },
+              { id: "id_my9m1g9y_nuiy", title: "Critically EN Species Revision from image pdf", completed: true },
+              { id: "id_my9m1l3u_sr67", title: "Biosphere Reserves", completed: true },
+              { id: "st_mya42oc6_abuq", title: "Biodiversity Hotspots", completed: true }
+            ]
+          },
+          { id: "id_my9lw1t1_nvka", title: "Maths", subject: "CSAT", note: "", completed: true, subtargets: [{ id: "st_my9tg3ku_wdio", title: "H.C.F AND LC.M AND FACTORIZATION", completed: true }], studySeconds: 0 },
+          { id: "id_my9lycxg_ag5b", title: "Ancient History", subject: "Ancient History", note: "", completed: false, subtargets: [{ id: "id_my9lycxg_fhxr", title: "Modern Historians of Ancient India", completed: false }], studySeconds: 0 }
+        ],
+        "2026-12-31": [
+          { id: "preset_hindu_2026-12-31", title: "The Hindu Newspaper", subject: "The HINDU", note: "Daily preset target", completed: true, subtargets: [], studySeconds: 0 },
+          { id: "dt_myb1y80j", title: "Ancient History", subject: "Ancient History", note: "", completed: true, studySeconds: 0, subtargets: [{ id: "st_myb1y80j_0", title: "Modern Historians of Ancient India", completed: true }] },
+          {
+            id: "dt_myb6ppk6",
+            title: "Maths",
+            subject: "CSAT",
+            note: "",
+            completed: true,
+            studySeconds: 0,
+            subtargets: [
+              { id: "st_myb6ppk6_0", title: "LCM", completed: true },
+              { id: "st_myb6ppk6_1", title: "HCF and Factorization", completed: true },
+              { id: "st_myb7j3ow", title: "Integers", completed: true }
+            ]
+          },
+          {
+            id: "dt_mybksys3",
+            title: "ENVIRONMENT",
+            subject: "Environment",
+            note: "",
+            completed: true,
+            studySeconds: 0,
+            subtargets: [
+              { id: "st_mybksys3_0", title: "Wetlands", completed: true },
+              { id: "st_mybkt6al", title: "Ramsar Sites", completed: true }
+            ]
+          }
+        ],
+        "2027-01-01": [
+          { id: "preset_hindu_2027-01-01", title: "The Hindu Newspaper", subject: "The HINDU", note: "Daily preset target", completed: true, subtargets: [], studySeconds: 0 },
+          { id: "dt_mycfhu8a", title: "Maths", subject: "CSAT", note: "", completed: true, studySeconds: 0, subtargets: [{ id: "st_mycfhu89_0", title: "Integers", completed: true }] },
+          { id: "dt_mycfn4gs", title: "Ancient History", subject: "Ancient History", note: "", completed: true, studySeconds: 0, subtargets: [{ id: "st_mycfn4gs_0", title: "Nature of Sources and Historical Construction", completed: true }] },
+          { id: "dt_mycpiq1a", title: "Environment", subject: "Environment", note: "", completed: false, studySeconds: 0, subtargets: [{ id: "st_mycpiq1a_0", title: "Ramsar Sites", completed: true }] }
+        ],
+        "2027-01-02": [
+          { id: "preset_hindu_2027-01-02", title: "The Hindu Newspaper", subject: "The HINDU", note: "Daily preset target", completed: false, subtargets: [], studySeconds: 5 },
+          { id: "dt_mydwxp34", title: "ENVIRONMENT", subject: "Environment", note: "", completed: false, studySeconds: 1, subtargets: [{ id: "st_mydwxp34_0", title: "Ramsar Sites Test", completed: false }] },
+          { id: "dt_mydx0v0a", title: "Maths", subject: "CSAT", note: "", completed: true, studySeconds: 4888, subtargets: [{ id: "st_mydx0v0a_0", title: "Fraction", completed: true }] },
+          { id: "dt_mydx3cpk", title: "Ancient History", subject: "Ancient History", note: "", completed: false, studySeconds: 0, subtargets: [{ id: "st_mydx3cpk_0", title: "The Geographical Setting", completed: false }] }
+        ]
+      },
+      revisions: {
+        "environment::tiger reserve revision": { title: "Tiger reserve Revision", subject: "Environment", count: 1, dates: ["2026-12-31"] },
+        "csat::lcm": { title: "LCM", subject: "CSAT", count: 1, dates: ["2027-01-01"] },
+        "environment::ramsar sites": { title: "Ramsar Sites", subject: "Environment", count: 1, dates: ["2027-01-01"] },
+        "environment::critically en species revision from image pdf": { title: "Critically EN Species Revision from image pdf", subject: "Environment", count: 1, dates: ["2026-12-31"] },
+        "environment::biosphere reserves": { title: "Biosphere Reserves", subject: "Environment", count: 1, dates: ["2026-12-31"] },
+        "csat::h.c.f and lc.m and factorization": { title: "H.C.F AND LC.M AND FACTORIZATION", subject: "CSAT", count: 1, dates: ["2026-12-31"] },
+        "csat::integers": { title: "Integers", subject: "CSAT", count: 2, dates: ["2027-01-01", "2027-01-02"] },
+        "csat::hcf and factorization": { title: "HCF and Factorization", subject: "CSAT", count: 1, dates: ["2027-01-01"] },
+        "environment::biodiversity hotspots": { title: "Biodiversity Hotspots", subject: "Environment", count: 1, dates: ["2026-12-31"] },
+        "ancient history::lecture 1 - importance of ancient indian history": { title: "Lecture 1 - Importance of Ancient Indian History", subject: "Ancient History", count: 1, dates: ["2027-01-01"] },
+        "ancient history::modern historians of ancient india": { title: "Modern Historians of Ancient India", subject: "Ancient History", count: 1, dates: ["2027-01-01"] },
+        "environment::tiger reserve": { title: "Tiger Reserve", subject: "Environment", count: 1, dates: ["2026-12-30"] },
+        "environment::wetlands": { title: "Wetlands", subject: "Environment", count: 1, dates: ["2027-01-01"] }
+      },
+      activeTimer: null,
+      updatedAt: "2027-01-02T07:14:56.852Z"
+    };
+
+    const LOCAL_KEY = "upsc_2027_command_center_v1";
+    const THEME_KEY = "upsc_2027_theme_v1";
+    const JOURNEY_START = "2026-12-28";
+    const JOURNEY_END = "2027-05-23";
+
+    const QUOTES = [
+      { text: "Consistency is what transforms average into excellence.", author: "UNKNOWN" },
+      { text: "Discipline is choosing between what you want now and what you want most.", author: "ABRAHAM LINCOLN" },
+      { text: "Small daily improvements over time lead to stunning results.", author: "ROBIN SHARMA" },
+      { text: "Success in UPSC is a marathon of quiet, uncelebrated hours.", author: "COMMAND CENTER" },
+      { text: "Active recall today prevents forgetting tomorrow.", author: "STUDY PROTOCOL" }
+    ];
+
+    const COLOR_MAP = {
+      blue: "border-blue-500/35 text-blue-300 bg-blue-500/10",
+      emerald: "border-emerald-500/35 text-emerald-300 bg-emerald-500/10",
+      cyan: "border-cyan-500/35 text-cyan-300 bg-cyan-500/10",
+      violet: "border-violet-500/35 text-violet-300 bg-violet-500/10",
+      amber: "border-amber-500/35 text-amber-300 bg-amber-500/10",
+      rose: "border-rose-500/35 text-rose-300 bg-rose-500/10"
+    };
+
+    // Date Helpers
+    function formatKey(date) {
+      const y = date.getFullYear();
+      const m = String(date.getMonth() + 1).padStart(2, "0");
+      const d = String(date.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
+    }
+
+    function parseKey(key) {
+      const [y, m, d] = key.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function addDays(key, delta) {
+      const dt = parseKey(key);
+      dt.setDate(dt.getDate() + delta);
+      return formatKey(dt);
+    }
+
+    function getJourneyDates() {
+      const dates = [];
+      let cur = JOURNEY_START;
+      while (cur <= JOURNEY_END) {
+        dates.push(cur);
+        cur = addDays(cur, 1);
+      }
+      return dates;
+    }
+
+    function escapeHtml(str = "") {
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    function normalizeKey(subject, title) {
+      return `${(subject || "General").trim().toLowerCase()}::${(title || "").trim().toLowerCase()}`;
+    }
+
+    // State Management
+    function cloneDefault() {
+      return JSON.parse(JSON.stringify(DEFAULT_STATE));
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(LOCAL_KEY);
+        if (!raw) return cloneDefault();
+        const parsed = JSON.parse(raw);
+        const loaded = {
+          subjects: Array.isArray(parsed.subjects) && parsed.subjects.length ? parsed.subjects : cloneDefault().subjects,
+          daily: parsed.daily && typeof parsed.daily === "object" ? parsed.daily : cloneDefault().daily,
+          revisions: parsed.revisions && typeof parsed.revisions === "object" ? parsed.revisions : {},
+          updatedAt: parsed.updatedAt || new Date().toISOString()
+        };
+        // One-time cleanup: remove accidental "okay" sub-target under Ancient History on 2026-12-30
+        if (Array.isArray(loaded.daily["2026-12-30"])) {
+          loaded.daily["2026-12-30"].forEach((t) => {
+            if (/ancient history/i.test(t.subject || t.title || "") && Array.isArray(t.subtargets)) {
+              t.subtargets = t.subtargets.filter((s) => (s.title || "").trim().toLowerCase() !== "okay");
+            }
+          });
+        }
+        // Cleanup: remove auto-generated empty placeholder future dates (e.g., 2027-02-04, 2027-04-01)
+        const todayNow = formatKey(new Date());
+        Object.keys(loaded.daily).forEach((dk) => {
+          if (dk > todayNow) {
+            const list = loaded.daily[dk];
+            if (Array.isArray(list) && list.every((t) => String(t.id || "").startsWith("preset_hindu_") && !t.completed && (!t.subtargets || t.subtargets.length === 0))) {
+              delete loaded.daily[dk];
+            }
+          }
+        });
+        return loaded;
+      } catch {
+        return cloneDefault();
+      }
+    }
+
+    let state = loadState();
+    const TODAY_KEY = formatKey(new Date());
+    let selectedDate = TODAY_KEY;
+    let firestoreDoc = null;
+    let isCloudReady = false;
+    const ACTIVE_TIMER_KEY = "upsc_2027_active_timer_v1";
+
+    function loadActiveTimer() {
+      try {
+        if (state.activeTimer && state.activeTimer.taskId) return state.activeTimer;
+        const raw = localStorage.getItem(ACTIVE_TIMER_KEY);
+        return raw ? JSON.parse(raw) : null;
+      } catch {
+        return null;
+      }
+    }
+
+    function persistActiveTimer(timer) {
+      state.activeTimer = timer || null;
+      try {
+        if (timer) localStorage.setItem(ACTIVE_TIMER_KEY, JSON.stringify(timer));
+        else localStorage.removeItem(ACTIVE_TIMER_KEY);
+      } catch {}
+    }
+
+    let activeTimer = loadActiveTimer();
+
+    function formatStudyDuration(totalSec = 0) {
+      const s = Math.max(0, Math.floor(totalSec));
+      const hrs = Math.floor(s / 3600);
+      const mins = Math.floor((s % 3600) / 60);
+      const secs = s % 60;
+      const hms = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+      const hm = hrs > 0 ? `${hrs}h ${mins}m` : `${mins}m`;
+      return { hms, hm, totalMins: Math.floor(s / 60), roundedMins: Math.round(s / 60) };
+    }
+
+    function getTargetStudySeconds(task, dateKey) {
+      let base = Number(task?.studySeconds || 0);
+      if (activeTimer && activeTimer.dateKey === dateKey && activeTimer.taskId === task?.id) {
+        base += Math.max(0, Math.floor((Date.now() - activeTimer.startedAt) / 1000));
+      }
+      return Math.max(0, base);
+    }
+
+    function getDayStudySeconds(dateKey) {
+      const tasks = state.daily[dateKey] || [];
+      return tasks.reduce((sum, t) => sum + getTargetStudySeconds(t, dateKey), 0);
+    }
+
+    function commitRunningTimer() {
+      if (!activeTimer) return;
+      const t = (state.daily[activeTimer.dateKey] || []).find((x) => x.id === activeTimer.taskId);
+      if (t) {
+        const elapsed = Math.max(0, Math.floor((Date.now() - activeTimer.startedAt) / 1000));
+        t.studySeconds = Number(t.studySeconds || 0) + elapsed;
+      }
+      activeTimer = null;
+      persistActiveTimer(null);
+    }
+
+    window.startTargetTimer = function(taskId) {
+      if (selectedDate < TODAY_KEY) return;
+      if (activeTimer && (activeTimer.dateKey !== selectedDate || activeTimer.taskId !== taskId)) {
+        commitRunningTimer();
+      }
+      if (!activeTimer) {
+        activeTimer = { dateKey: selectedDate, taskId, startedAt: Date.now() };
+        persistActiveTimer(activeTimer);
+      }
+      saveState();
+      showToast("Study timer started");
+    };
+
+    window.pauseTargetTimer = function(taskId) {
+      if (!activeTimer || activeTimer.taskId !== taskId || activeTimer.dateKey !== selectedDate) return;
+      commitRunningTimer();
+      saveState();
+      showToast("Study timer paused");
+    };
+
+    window.finishTargetTimer = function(taskId) {
+      if (selectedDate < TODAY_KEY) return;
+      const t = (state.daily[selectedDate] || []).find((x) => x.id === taskId);
+      if (!t) return;
+      if (activeTimer && activeTimer.dateKey === selectedDate && activeTimer.taskId === taskId) {
+        commitRunningTimer();
+      }
+      t.completed = true;
+      if (Array.isArray(t.subtargets) && t.subtargets.length > 0) {
+        t.subtargets.forEach((s) => { s.completed = true; });
+      }
+      const d = formatStudyDuration(Number(t.studySeconds || 0));
+      saveState();
+      showToast(`Finished "${t.title}" — ${d.hm} logged for ${selectedDate}`);
+    };
+
+    window.pauseActiveFocusTimer = function() {
+      if (!activeTimer) return;
+      commitRunningTimer();
+      saveState();
+      showToast("Study timer paused — app unlocked");
+    };
+
+    window.finishActiveFocusTimer = function() {
+      if (!activeTimer) return;
+      const dk = activeTimer.dateKey;
+      const tid = activeTimer.taskId;
+      const t = (state.daily[dk] || []).find((x) => x.id === tid);
+      commitRunningTimer();
+      if (t) {
+        t.completed = true;
+        if (Array.isArray(t.subtargets) && t.subtargets.length > 0) {
+          t.subtargets.forEach((s) => { s.completed = true; });
+        }
+        const d = formatStudyDuration(Number(t.studySeconds || 0));
+        showToast(`Finished "${t.title}" — ${d.hm} logged!`);
+      }
+      saveState();
+    };
+
+    function updateFocusOverlay() {
+      const overlay = document.getElementById("focusTimerOverlay");
+      if (!overlay) return;
+      if (!activeTimer) {
+        overlay.classList.add("hidden");
+        document.body.classList.remove("focus-locked");
+        return;
+      }
+      const task = (state.daily[activeTimer.dateKey] || []).find((x) => x.id === activeTimer.taskId);
+      if (!task) {
+        overlay.classList.add("hidden");
+        document.body.classList.remove("focus-locked");
+        return;
+      }
+      overlay.classList.remove("hidden");
+      document.body.classList.add("focus-locked");
+
+      const totalSec = getTargetStudySeconds(task, activeTimer.dateKey);
+      const hrs = Math.floor(totalSec / 3600);
+      const mins = Math.floor((totalSec % 3600) / 60);
+      const secs = totalSec % 60;
+
+      document.getElementById("focusTimerSubject").textContent = task.subject || "General";
+      document.getElementById("focusTimerTitle").textContent = task.title || "Active Target";
+      document.getElementById("focusTimerDate").textContent = `Target Date: ${activeTimer.dateKey}`;
+
+      const displayEl = document.getElementById("focusTimerMainDisplay");
+      const subLabelEl = document.getElementById("focusTimerSubLabel");
+      if (hrs > 0) {
+        displayEl.textContent = `${String(hrs).padStart(2, "0")}:${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+        displayEl.className = "font-mono font-black text-3xl sm:text-4xl text-white tracking-tight leading-none";
+        subLabelEl.textContent = "HRS : MIN : SEC";
+      } else {
+        displayEl.textContent = `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+        displayEl.className = "font-mono font-black text-4xl sm:text-5xl text-white tracking-tight leading-none";
+        subLabelEl.textContent = "MINUTES : SECONDS";
+      }
+
+      // Smooth 60-second glowing arc sweep (matches creative ring style)
+      const arc = document.getElementById("focusTimerArc");
+      if (arc) {
+        const circ = 615.75;
+        const secFraction = (totalSec % 60) / 60;
+        const arcLength = Math.max(0.12, secFraction) * circ;
+        arc.setAttribute("stroke-dasharray", `${arcLength} ${circ}`);
+      }
+    }
+
+    function updateLiveStudyTimers() {
+      const todaySec = getDayStudySeconds(TODAY_KEY);
+      const todayDur = formatStudyDuration(todaySec);
+      const totalEl = document.getElementById("todayStudyTotalDisplay");
+      const minsEl = document.getElementById("todayStudyMinsDisplay");
+      const exactEl = document.getElementById("todayStudyExactDisplay");
+      const statusEl = document.getElementById("todayStudyStatusBadge");
+      if (totalEl) totalEl.textContent = `${Math.floor(todaySec / 3600)}h ${Math.floor((todaySec % 3600) / 60)}m`;
+      if (minsEl) minsEl.textContent = `${todayDur.totalMins} mins`;
+      if (exactEl) exactEl.textContent = `${todayDur.hms} total`;
+      if (statusEl) {
+        if (activeTimer) {
+          const runningTask = (state.daily[activeTimer.dateKey] || []).find((x) => x.id === activeTimer.taskId);
+          statusEl.textContent = `Running: ${runningTask ? runningTask.title : "Target"}`;
+          statusEl.className = "mt-3 px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 animate-pulse";
+        } else {
+          statusEl.textContent = "No timer running";
+          statusEl.className = "mt-3 px-3 py-1 rounded-full text-[10px] font-mono font-bold bg-slate-800/80 text-slate-300 border border-slate-700";
+        }
+      }
+      document.querySelectorAll("[data-live-timer]").forEach((el) => {
+        const tid = el.getAttribute("data-live-timer");
+        const dk = el.getAttribute("data-timer-date");
+        const t = (state.daily[dk] || []).find((x) => x.id === tid);
+        if (t) {
+          const d = formatStudyDuration(getTargetStudySeconds(t, dk));
+          el.textContent = d.hms;
+          const badge = document.querySelector(`[data-live-timer-badge="${tid}"][data-timer-date="${dk}"]`);
+          if (badge) badge.textContent = d.hm;
+        }
+      });
+      updateFocusOverlay();
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add("hidden"), 2500);
+    }
+
+    // Core Persistence & Cloud Sync
+    function saveState() {
+      state.updatedAt = new Date().toISOString();
+      try {
+        localStorage.setItem(LOCAL_KEY, JSON.stringify(state));
+      } catch (e) {
+        console.warn("localStorage save failed:", e);
+      }
+      renderAll();
+      if (firestoreDoc && isCloudReady) {
+        setSyncPill("syncing", "Syncing...");
+        firestoreDoc
+          .set(state)
+          .then(() => setSyncPill("synced", "Synced"))
+          .catch(() => setSyncPill("local", "Local Mode"));
+      }
+    }
+
+    function setSyncPill(mode, text) {
+      const pill = document.getElementById("syncPill");
+      const dot = document.getElementById("syncDot");
+      const label = document.getElementById("syncText");
+      if (!pill || !dot || !label) return;
+      label.textContent = text;
+      if (mode === "synced") {
+        pill.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-400/30";
+        dot.className = "w-2 h-2 rounded-full bg-emerald-400";
+      } else if (mode === "syncing") {
+        pill.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-semibold bg-cyan-500/15 text-cyan-300 border border-cyan-400/30";
+        dot.className = "w-2 h-2 rounded-full bg-cyan-400 animate-pulse";
+      } else {
+        pill.className = "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-mono font-semibold bg-amber-500/15 text-amber-300 border border-amber-400/30";
+        dot.className = "w-2 h-2 rounded-full bg-amber-400 animate-pulse";
+      }
+    }
+
+    function initFirebase() {
+      try {
+        if (typeof firebase === "undefined") {
+          setSyncPill("local", "Local Mode");
+          return;
+        }
+        const firebaseConfig = {
+          apiKey: "AIzaSyCuGU6unMqnDAXVJ4eDVard6dDSLIE1N_4",
+          authDomain: "upsc-tracker-2027-57260.firebaseapp.com",
+          projectId: "upsc-tracker-2027-57260",
+          storageBucket: "upsc-tracker-2027-57260.firebasestorage.app",
+          messagingSenderId: "872414872550",
+          appId: "1:872414872550:web:d4b48ffa12ca05a7424c27",
+          measurementId: "G-Z0453TTRDB"
+        };
+        if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+        const db = firebase.firestore();
+        firestoreDoc = db.collection("upsc_tracker_2027").doc("state");
+        setSyncPill("syncing", "Syncing...");
+        firestoreDoc.onSnapshot(
+          (snap) => {
+            isCloudReady = true;
+            if (snap.exists) {
+              const data = snap.data();
+              if (data && data.daily) {
+                state = {
+                  subjects: Array.isArray(data.subjects) && data.subjects.length ? data.subjects : state.subjects,
+                  daily: data.daily,
+                  revisions: data.revisions || {},
+                  activeTimer: data.activeTimer || null,
+                  updatedAt: data.updatedAt || new Date().toISOString()
+                };
+                try { localStorage.setItem(LOCAL_KEY, JSON.stringify(state)); } catch {}
+                renderAll();
+              }
+            }
+            setSyncPill("synced", "Synced");
+          },
+          () => {
+            isCloudReady = false;
+            setSyncPill("local", "Local Mode");
+          }
+        );
+      } catch {
+        setSyncPill("local", "Local Mode");
+      }
+    }
+
+    // Quote & Countdown
+    function updateQuote() {
+      const idx = Math.abs(parseKey(TODAY_KEY).getDate()) % QUOTES.length;
+      const q = QUOTES[idx];
+      const textEl = document.getElementById("dailyQuoteText");
+      const authEl = document.getElementById("dailyQuoteAuthor");
+      const badgeEl = document.getElementById("dailyQuoteBadge");
+      if (textEl) textEl.textContent = `"${q.text}"`;
+      if (authEl) authEl.textContent = `— ${q.author}`;
+      if (badgeEl) badgeEl.textContent = `DAILY QUOTE • ${TODAY_KEY}`;
+    }
+
+    function updateCountdown() {
+      const now = new Date();
+      const target = new Date("2027-05-23T09:30:00+05:30");
+      const diff = Math.max(0, target.getTime() - now.getTime());
+      const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+      const hrs = Math.floor((diff / (1000 * 60 * 60)) % 24);
+      const mins = Math.floor((diff / (1000 * 60)) % 60);
+      const secs = Math.floor((diff / 1000) % 60);
+
+      const upperEl = document.getElementById("heroDateUppercase");
+      if (upperEl) {
+        upperEl.textContent = now.toLocaleDateString("en-IN", {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+          year: "numeric"
+        }).toUpperCase();
+      }
+      const dEl = document.getElementById("daysLeftValue");
+      const hEl = document.getElementById("timerHrs");
+      const mEl = document.getElementById("timerMin");
+      const sEl = document.getElementById("timerSec");
+      if (dEl) dEl.textContent = String(days);
+      if (hEl) hEl.textContent = String(hrs).padStart(2, "0");
+      if (mEl) mEl.textContent = String(mins).padStart(2, "0");
+      if (sEl) sEl.textContent = String(secs).padStart(2, "0");
+    }
+
+    // Stats Helpers
+    function getDayStats(dateKey) {
+      const tasks = state.daily[dateKey] || [];
+      let total = 0;
+      let done = 0;
+      tasks.forEach((t) => {
+        if (Array.isArray(t.subtargets) && t.subtargets.length > 0) {
+          total += t.subtargets.length;
+          done += t.subtargets.filter((s) => s.completed).length;
+        } else {
+          total += 1;
+          if (t.completed) done += 1;
+        }
+      });
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      return { total, done, pct };
+    }
+
+    function ensureDailyPreset(dateKey) {
+      if (dateKey < JOURNEY_START || dateKey < TODAY_KEY) return;
+      if (!Array.isArray(state.daily[dateKey])) state.daily[dateKey] = [];
+      const hasHindu = state.daily[dateKey].some((t) => /the hindu/i.test(t.title || "") || /the hindu/i.test(t.subject || ""));
+      if (!hasHindu) {
+        state.daily[dateKey].unshift({
+          id: `preset_hindu_${dateKey}`,
+          title: "The Hindu Newspaper",
+          subject: "The HINDU",
+          note: "Daily preset target",
+          completed: false,
+          subtargets: [],
+          studySeconds: 0
+        });
+      }
+    }
+
+    function computeStreak() {
+      let streak = 0;
+      let cursor = TODAY_KEY;
+      if (getDayStats(cursor).done === 0) cursor = addDays(cursor, -1);
+      while (cursor >= JOURNEY_START) {
+        if (getDayStats(cursor).done > 0) {
+          streak++;
+          cursor = addDays(cursor, -1);
+        } else {
+          break;
+        }
+      }
+      return streak;
+    }
+
+    // Renderers
+    function renderHeroStats() {
+      const todayStats = getDayStats(TODAY_KEY);
+      const ringEl = document.getElementById("ringProgress");
+      const ringPct = document.getElementById("ringPctText");
+      const headline = document.getElementById("ringHeadline");
+      if (ringEl) {
+        const circ = 251.2;
+        ringEl.style.strokeDashoffset = String(circ - (circ * todayStats.pct) / 100);
+      }
+      if (ringPct) ringPct.textContent = `${todayStats.pct}%`;
+      if (headline) {
+        headline.textContent =
+          todayStats.pct >= 75
+            ? "Crushing It — Keep the Momentum!"
+            : todayStats.pct >= 40
+            ? "Good Progress — Finish Strong!"
+            : "Critical Zone — Push Harder!";
+      }
+      const streakBadge = document.getElementById("streakBadge");
+      if (streakBadge) streakBadge.textContent = `🔥 ${computeStreak()}d Streak`;
+
+      // All Days %
+      let allDone = 0;
+      let allTotal = 0;
+      Object.keys(state.daily).forEach((dk) => {
+        const st = getDayStats(dk);
+        allDone += st.done;
+        allTotal += st.total;
+      });
+      const allPct = allTotal > 0 ? Math.round((allDone / allTotal) * 100) : 0;
+
+      // Core Topics %
+      let coreDone = 0;
+      let coreTotal = 0;
+      state.subjects.forEach((sub) => {
+        (sub.topics || []).forEach((tp) => {
+          coreTotal++;
+          if (tp.completed) coreDone++;
+        });
+      });
+      const corePct = coreTotal > 0 ? Math.round((coreDone / coreTotal) * 100) : 0;
+
+      const mT = document.getElementById("miniTodayPct");
+      const mA = document.getElementById("miniAllPct");
+      const mC = document.getElementById("miniCorePct");
+      if (mT) mT.textContent = `${todayStats.pct}%`;
+      if (mA) mA.textContent = `${allPct}%`;
+      if (mC) mC.textContent = `${corePct}%`;
+    }
+
+    function renderSubjectDropdowns() {
+      const sel = document.getElementById("dailySubjectSelect");
+      const filter = document.getElementById("revisionSubjectFilter");
+      if (sel) {
+        const cur = sel.value;
+        sel.innerHTML = state.subjects
+          .map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`)
+          .join("");
+        if (cur && state.subjects.some((s) => s.name === cur)) sel.value = cur;
+      }
+      if (filter) {
+        const cur = filter.value || "ALL";
+        filter.innerHTML = `<option value="ALL">All Subjects</option>` + state.subjects
+          .map((s) => `<option value="${escapeHtml(s.name)}">${escapeHtml(s.name)}</option>`)
+          .join("");
+        filter.value = cur;
+      }
+    }
+
+    function renderDaily() {
+      ensureDailyPreset(selectedDate);
+      const isPast = selectedDate < TODAY_KEY;
+      const picker = document.getElementById("dailyDatePicker");
+      if (picker) picker.value = selectedDate;
+
+      const st = getDayStats(selectedDate);
+      const counter = document.getElementById("dayCounterBadge");
+      if (counter) counter.textContent = `${st.done} / ${st.total} (${st.pct}%)`;
+
+      const lockBanner = document.getElementById("pastLockBanner");
+      const addForm = document.getElementById("addDailyForm");
+      if (lockBanner) lockBanner.classList.toggle("hidden", !isPast);
+      if (addForm) addForm.classList.toggle("hidden", isPast);
+
+      // Past Day Pie Chart
+      const pieCard = document.getElementById("pastDayPieCard");
+      if (pieCard) {
+        pieCard.classList.toggle("hidden", !isPast);
+        if (isPast) {
+          const circ = 289.03;
+          const missed = Math.max(0, st.total - st.done);
+          const doneLen = st.total > 0 ? (st.done / st.total) * circ : 0;
+          const missLen = st.total > 0 ? (missed / st.total) * circ : 0;
+          document.getElementById("pastDayPieCompleted").setAttribute("stroke-dasharray", `${doneLen} ${circ}`);
+          document.getElementById("pastDayPieMissed").setAttribute("stroke-dasharray", `${missLen} ${circ}`);
+          document.getElementById("pastDayPieMissed").setAttribute("stroke-dashoffset", `-${doneLen}`);
+          document.getElementById("pastDayPiePct").textContent = `${st.pct}%`;
+          document.getElementById("pastDayPieDate").textContent = selectedDate;
+          document.getElementById("pastDayPieDoneCount").textContent = String(st.done);
+          document.getElementById("pastDayPieMissedCount").textContent = String(missed);
+          document.getElementById("pastDayPieTotalCount").textContent = String(st.total);
+          document.getElementById("pastDayPieSummary").textContent =
+            st.total === 0 ? "No targets logged on this day." : `Completed ${st.done} of ${st.total} targets/sub-targets.`;
+          const statusEl = document.getElementById("pastDayPieStatus");
+          statusEl.textContent = st.pct >= 75 ? "Strong Day" : st.pct >= 40 ? "Partial" : "Needs Review";
+          statusEl.className = `px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold ${
+            st.pct >= 75
+              ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/35"
+              : st.pct >= 40
+              ? "bg-amber-500/20 text-amber-300 border border-amber-500/35"
+              : "bg-rose-500/20 text-rose-300 border border-rose-500/35"
+          }`;
+        }
+      }
+
+      const list = state.daily[selectedDate] || [];
+      const container = document.getElementById("dailyTargetsList");
+      if (!container) return;
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="md:col-span-2 text-center py-8 rounded-2xl border border-dashed border-slate-700 text-xs text-slate-400">No targets for ${selectedDate}.</div>`;
+        return;
+      }
+
+      container.innerHTML = list
+        .map((t) => {
+          const isRunning = activeTimer && activeTimer.dateKey === selectedDate && activeTimer.taskId === t.id;
+          const dur = formatStudyDuration(getTargetStudySeconds(t, selectedDate));
+          const subs = Array.isArray(t.subtargets) ? t.subtargets : [];
+          const allDone = subs.length > 0 ? subs.every((s) => s.completed) : !!t.completed;
+          return `
+            <div class="rounded-2xl p-4 bg-slate-900/75 border ${allDone ? "border-emerald-500/40" : "border-slate-800"} flex flex-col gap-3">
+              <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-2.5">
+                <div class="min-w-0 flex-1">
+                  <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold uppercase bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">${escapeHtml(t.subject || "General")}</span>
+                    <span data-live-timer-badge="${t.id}" data-timer-date="${selectedDate}" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">${dur.hm}</span>
+                    ${isPast ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold ${allDone ? "bg-emerald-500/20 text-emerald-300" : "bg-rose-500/20 text-rose-300"}">${allDone ? "✓ Completed" : "✕ Missed"}</span>` : ""}
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="text-sm font-bold ${allDone ? "line-through text-slate-400" : "text-white"} break-words">${escapeHtml(t.title)}</h3>
+                    ${
+                      !isPast
+                        ? `<div class="study-timer-box ${isRunning ? "study-timer-running" : ""} inline-flex items-center gap-1.5 rounded-xl px-2 py-1 bg-slate-950/80 border border-slate-700/80">
+                            <span data-live-timer="${t.id}" data-timer-date="${selectedDate}" class="font-mono text-[11px] font-extrabold ${isRunning ? "text-emerald-300" : "text-cyan-300"}">${dur.hms}</span>
+                            ${
+                              isRunning
+                                ? `<button onclick="pauseTargetTimer('${t.id}')" class="px-1.5 py-0.5 rounded-md bg-amber-500/20 text-amber-300 border border-amber-500/35 text-[10px] font-mono font-bold cursor-pointer" title="Pause Timer">⏸</button>`
+                                : `<button onclick="startTargetTimer('${t.id}')" class="px-1.5 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/35 text-[10px] font-mono font-bold cursor-pointer" title="Start Focus Timer">▶</button>`
+                            }
+                            <button onclick="finishTargetTimer('${t.id}')" class="px-1.5 py-0.5 rounded-md bg-indigo-500/20 text-indigo-300 border border-indigo-500/35 text-[10px] font-mono font-bold cursor-pointer" title="Finish Target">✓</button>
+                          </div>`
+                        : ""
+                    }
+                  </div>
+                  ${t.note ? `<p class="text-xs text-slate-400 mt-0.5 break-words">${escapeHtml(t.note)}</p>` : ""}
+                </div>
+                ${
+                  !isPast
+                    ? `<div class="flex items-center gap-1.5 shrink-0 self-start">
+                        <input type="checkbox" ${allDone ? "checked" : ""} onchange="toggleDailyTask('${t.id}')" class="w-5 h-5 accent-emerald-500 cursor-pointer" title="Mark complete" />
+                        <button onclick="deleteDailyTask('${t.id}')" class="px-2 py-1 rounded-lg text-xs text-rose-400 hover:bg-rose-500/15 cursor-pointer" title="Delete target">✕</button>
+                      </div>`
+                    : ""
+                }
+              </div>
+
+              ${
+                subs.length > 0
+                  ? `<div class="space-y-1.5">
+                      ${subs
+                        .map(
+                          (s) => `
+                        <div class="rounded-xl px-3 py-1.5 bg-slate-950/60 border border-slate-800/80 flex items-center justify-between gap-2">
+                          <span class="text-xs ${s.completed ? "line-through text-slate-400" : "text-slate-200"} break-words">${escapeHtml(s.title)}</span>
+                          ${
+                            !isPast
+                              ? `<div class="flex items-center gap-1.5 shrink-0">
+                                  <input type="checkbox" ${s.completed ? "checked" : ""} onchange="toggleSubtarget('${t.id}','${s.id}')" class="w-4 h-4 accent-emerald-500 cursor-pointer" />
+                                  <button onclick="deleteSubtarget('${t.id}','${s.id}')" class="text-[11px] text-rose-400 hover:text-rose-300 cursor-pointer">✕</button>
+                                </div>`
+                              : `<span class="text-[10px] font-mono font-bold ${s.completed ? "text-emerald-400" : "text-rose-400"}">${s.completed ? "✓" : "✕"}</span>`
+                          }
+                        </div>`
+                        )
+                        .join("")}
+                    </div>`
+                  : ""
+              }
+
+              ${
+                !isPast
+                  ? `<form onsubmit="addSubtarget(event, '${t.id}')" class="flex gap-1.5">
+                      <input type="text" placeholder="+ Add sub-target..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs focus:outline-none focus:border-cyan-400" />
+                      <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-cyan-600/25 text-cyan-300 border border-cyan-500/35 text-xs font-bold cursor-pointer">Add</button>
+                    </form>`
+                  : ""
+              }
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderStudyBreakdown() {
+      const dateEl = document.getElementById("studyBreakdownDate");
+      const badgeEl = document.getElementById("studyBreakdownTotalBadge");
+      const listEl = document.getElementById("studyBreakdownList");
+      const chartEl = document.getElementById("studyBreakdownXYChart");
+      if (dateEl) dateEl.textContent = selectedDate;
+      const tasks = state.daily[selectedDate] || [];
+      const totalSec = getDayStudySeconds(selectedDate);
+      const totalDur = formatStudyDuration(totalSec);
+      if (badgeEl) badgeEl.textContent = `${totalDur.hm} (${totalDur.totalMins} mins)`;
+      if (!listEl) return;
+      if (tasks.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-400">No targets for this day.</p>`;
+        if (chartEl) chartEl.innerHTML = `<p class="text-[11px] text-slate-500 font-mono">No study data for X/Y chart.</p>`;
+        return;
+      }
+      listEl.innerHTML = tasks
+        .map((t) => {
+          const sec = getTargetStudySeconds(t, selectedDate);
+          const d = formatStudyDuration(sec);
+          const pct = totalSec > 0 ? Math.round((sec / totalSec) * 100) : 0;
+          return `
+            <div class="space-y-1">
+              <div class="flex items-center justify-between text-xs font-mono">
+                <span class="text-slate-200 truncate pr-2">${escapeHtml(t.title)}</span>
+                <span class="text-emerald-300 shrink-0">${d.hm} (${pct}%)</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400 rounded-full" style="width:${pct}%"></div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+
+      // X/Y Axis SVG Bar Chart for Daily Study Time Breakdown
+      if (chartEl) {
+        const items = tasks.map((t) => {
+          const sec = getTargetStudySeconds(t, selectedDate);
+          return {
+            label: (t.title || "Task").slice(0, 10),
+            mins: Number((sec / 60).toFixed(1)),
+            sec
+          };
+        });
+        const maxM = Math.max(10, ...items.map((x) => x.mins));
+        const padLeft = 38;
+        const padBottom = 28;
+        const chartH = 92;
+        const step = 76;
+        const svgW = Math.max(320, padLeft + items.length * step + 18);
+        const svgH = chartH + padBottom + 16;
+        const palette = ["#22d3ee", "#34d399", "#a78bfa", "#fb923c", "#f472b6", "#facc15"];
+
+        // Horizontal Y-axis gridlines & labels (0, 50%, 100%)
+        const yTicks = [0, 0.5, 1].map((frac) => {
+          const val = Math.round(maxM * frac);
+          const y = 14 + chartH - frac * chartH;
+          return `<line x1="${padLeft}" y1="${y}" x2="${svgW - 10}" y2="${y}" stroke="rgba(148,163,184,0.16)" stroke-dasharray="3 3" /><text x="${padLeft - 6}" y="${y + 3}" text-anchor="end" fill="#94a3b8" font-size="9" font-family="JetBrains Mono">${val}m</text>`;
+        }).join("");
+
+        const bars = items.map((item, idx) => {
+          const bh = Math.max(item.sec > 0 ? 5 : 2, Math.round((item.mins / maxM) * chartH));
+          const x = padLeft + 16 + idx * step;
+          const y = 14 + chartH - bh;
+          const col = palette[idx % palette.length];
+          return `
+            <rect x="${x}" y="${y}" width="36" height="${bh}" rx="6" fill="${col}" opacity="0.92" />
+            <text x="${x + 18}" y="${y - 4}" text-anchor="middle" fill="#e2e8f0" font-size="9" font-family="JetBrains Mono">${item.mins}m</text>
+            <text x="${x + 18}" y="${14 + chartH + 15}" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="JetBrains Mono">${escapeHtml(item.label)}</text>
+          `;
+        }).join("");
+
+        chartEl.innerHTML = `
+          <svg viewBox="0 0 ${svgW} ${svgH}" class="w-full h-36">
+            ${yTicks}
+            <line x1="${padLeft}" y1="12" x2="${padLeft}" y2="${14 + chartH}" stroke="rgba(148,163,184,0.4)" stroke-width="1.2" />
+            <line x1="${padLeft}" y1="${14 + chartH}" x2="${svgW - 10}" y2="${14 + chartH}" stroke="rgba(148,163,184,0.4)" stroke-width="1.2" />
+            ${bars}
+          </svg>
+        `;
+      }
+    }
+
+    function renderActiveRecall() {
+      const dueEl = document.getElementById("recallDueList");
+      const queuedEl = document.getElementById("recallQueuedList");
+      const dueBadge = document.getElementById("recallDueBadge");
+      const queuedBadge = document.getElementById("recallQueuedBadge");
+      const dueDateLabel = document.getElementById("recallDueDateLabel");
+      const queuedDateLabel = document.getElementById("recallQueuedDateLabel");
+
+      const tomorrowKey = addDays(TODAY_KEY, 1);
+      if (dueDateLabel) dueDateLabel.textContent = TODAY_KEY;
+      if (queuedDateLabel) queuedDateLabel.textContent = tomorrowKey;
+
+      const dueItems = [];
+      const queuedItems = [];
+
+      Object.keys(state.daily)
+        .sort()
+        .forEach((dk) => {
+          (state.daily[dk] || []).forEach((t) => {
+            const subs = Array.isArray(t.subtargets) ? t.subtargets : [];
+            subs.forEach((s) => {
+              if (!s.completed) return;
+              const subject = t.subject || "General";
+              const title = s.title || "";
+              const scheduledFor = addDays(dk, 1);
+              const k = normalizeKey(subject, title);
+              const rev = state.revisions?.[k] || { count: 0, dates: [] };
+              const alreadyRevisedOnOrAfter = (rev.dates || []).some((d) => d >= scheduledFor);
+
+              if (scheduledFor <= TODAY_KEY && !alreadyRevisedOnOrAfter) {
+                dueItems.push({ subject, title, sourceDate: dk, scheduledFor, revCount: rev.count || 0 });
+              } else if (scheduledFor === tomorrowKey) {
+                queuedItems.push({ subject, title, sourceDate: dk, scheduledFor, revCount: rev.count || 0 });
+              }
+            });
+          });
+        });
+
+      if (dueBadge) dueBadge.textContent = `Due Today: ${dueItems.length}`;
+      if (queuedBadge) queuedBadge.textContent = `Queued Tomorrow: ${queuedItems.length}`;
+
+      if (dueEl) {
+        dueEl.innerHTML =
+          dueItems.length === 0
+            ? `<p class="text-xs text-slate-400 py-2">All caught up! No active recalls due today.</p>`
+            : dueItems
+                .map((item) => {
+                  const isRolled = item.scheduledFor < TODAY_KEY;
+                  const safeSub = escapeHtml(item.subject).replace(/'/g, "\\'");
+                  const safeTitle = escapeHtml(item.title).replace(/'/g, "\\'");
+                  return `
+                    <div class="rounded-xl p-3 bg-slate-950/60 border border-emerald-500/25 flex items-center justify-between gap-3">
+                      <div class="min-w-0 flex-1">
+                        <div class="flex flex-wrap items-center gap-1.5 mb-0.5">
+                          <span class="text-[10px] font-mono font-bold text-emerald-300 uppercase">${escapeHtml(item.subject)}</span>
+                          ${isRolled ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/35">Rolled from ${item.scheduledFor}</span>` : ""}
+                          <span class="text-[10px] font-mono text-slate-400">Revised ${item.revCount}×</span>
+                        </div>
+                        <p class="text-xs font-bold text-white break-words">${escapeHtml(item.title)}</p>
+                      </div>
+                      <input type="checkbox" onchange="completeRecall('${safeSub}', '${safeTitle}')" class="w-5 h-5 accent-emerald-500 cursor-pointer shrink-0" title="Mark revised today" />
+                    </div>
+                  `;
+                })
+                .join("");
+      }
+
+      if (queuedEl) {
+        queuedEl.innerHTML =
+          queuedItems.length === 0
+            ? `<p class="text-xs text-slate-400 py-2">Complete sub-targets today to queue them for tomorrow's recall.</p>`
+            : queuedItems
+                .map(
+                  (item) => `
+                    <div class="rounded-xl p-3 bg-slate-950/60 border border-cyan-500/25 flex items-center justify-between gap-2">
+                      <div class="min-w-0">
+                        <span class="text-[10px] font-mono font-bold text-cyan-300 uppercase">${escapeHtml(item.subject)}</span>
+                        <p class="text-xs font-bold text-slate-200 break-words">${escapeHtml(item.title)}</p>
+                      </div>
+                      <span class="shrink-0 px-2 py-0.5 rounded text-[10px] font-mono bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">Tomorrow</span>
+                    </div>
+                  `
+                )
+                .join("");
+      }
+    }
+
+    function renderRedZone() {
+      const container = document.getElementById("redZoneList");
+      const hinduBadge = document.getElementById("hindu7dBadge");
+      const missedMap = {};
+      let hindu7dMissed = 0;
+      const sevenDaysAgo = addDays(TODAY_KEY, -7);
+
+      Object.keys(state.daily)
+        .filter((dk) => dk < TODAY_KEY)
+        .sort()
+        .forEach((dk) => {
+          (state.daily[dk] || []).forEach((t) => {
+            const subject = t.subject || "General";
+            const subs = Array.isArray(t.subtargets) ? t.subtargets : [];
+            if (subs.length > 0) {
+              subs.forEach((s) => {
+                if (!s.completed) {
+                  const k = normalizeKey(subject, s.title);
+                  if (!missedMap[k]) missedMap[k] = { subject, title: s.title, dates: [] };
+                  missedMap[k].dates.push(dk);
+                }
+              });
+            } else if (!t.completed) {
+              const k = normalizeKey(subject, t.title);
+              if (!missedMap[k]) missedMap[k] = { subject, title: t.title, dates: [] };
+              missedMap[k].dates.push(dk);
+              if (dk >= sevenDaysAgo && /the hindu/i.test(t.title || t.subject || "")) {
+                hindu7dMissed++;
+              }
+            }
+          });
+        });
+
+      if (hinduBadge) hinduBadge.textContent = `📰 The Hindu (7d): ${hindu7dMissed} missed`;
+      if (!container) return;
+
+      const list = Object.values(missedMap);
+      if (list.length === 0) {
+        container.innerHTML = `<p class="text-xs text-emerald-300 font-mono">Zero missed past targets! Keep it up.</p>`;
+        return;
+      }
+
+      container.innerHTML = list
+        .map(
+          (item) => `
+            <div class="rounded-2xl p-3.5 bg-rose-950/35 border border-rose-500/35 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-2 mb-0.5">
+                  <span class="text-[10px] font-mono font-bold text-rose-300 uppercase">${escapeHtml(item.subject)}</span>
+                  <span class="px-1.5 py-0.5 rounded text-[10px] font-mono font-bold bg-rose-600/30 text-rose-200">Missed ${item.dates.length}×</span>
+                </div>
+                <p class="text-xs font-bold text-white break-words">${escapeHtml(item.title)}</p>
+              </div>
+              <div class="flex flex-wrap gap-1 shrink-0">
+                ${item.dates.map((d) => `<span class="px-2 py-0.5 rounded font-mono text-[10px] bg-slate-950/80 text-rose-300 border border-rose-500/30">${d}</span>`).join("")}
+              </div>
+            </div>
+          `
+        )
+        .join("");
+    }
+
+    function renderAnalyzer() {
+      const subCounts = {};
+      let totalDone = 0;
+      Object.keys(state.daily).forEach((dk) => {
+        (state.daily[dk] || []).forEach((t) => {
+          const subject = t.subject || "General";
+          const subs = Array.isArray(t.subtargets) ? t.subtargets : [];
+          if (subs.length > 0) {
+            const d = subs.filter((s) => s.completed).length;
+            subCounts[subject] = (subCounts[subject] || 0) + d;
+            totalDone += d;
+          } else if (t.completed) {
+            subCounts[subject] = (subCounts[subject] || 0) + 1;
+            totalDone += 1;
+          }
+        });
+      });
+
+      const pieBadge = document.getElementById("pieTotalBadge");
+      if (pieBadge) pieBadge.textContent = `${totalDone} done`;
+
+      const sortedSubs = Object.entries(subCounts)
+        .filter(([, c]) => c > 0)
+        .sort((a, b) => b[1] - a[1]);
+
+      const palette = ["#22d3ee", "#34d399", "#a78bfa", "#fb923c", "#f472b6", "#facc15"];
+
+      // Completed Subjects Pie Chart
+      const pieEl = document.getElementById("analyzerPieChart");
+      if (pieEl) {
+        if (totalDone === 0 || sortedSubs.length === 0) {
+          pieEl.innerHTML = `<p class="text-xs text-slate-400">No completed items yet.</p>`;
+        } else {
+          const circ = 289.03;
+          let offset = 0;
+          const slices = sortedSubs
+            .map(([name, count], i) => {
+              const len = (count / totalDone) * circ;
+              const col = palette[i % palette.length];
+              const seg = `<circle cx="60" cy="60" r="46" fill="none" stroke="${col}" stroke-width="18" stroke-dasharray="${len} ${circ}" stroke-dashoffset="-${offset}" />`;
+              offset += len;
+              return seg;
+            })
+            .join("");
+          const legend = sortedSubs
+            .slice(0, 6)
+            .map(
+              ([name, count], i) => `
+                <div class="flex items-center justify-between gap-3 text-[11px] font-mono">
+                  <span class="inline-flex items-center gap-1.5 text-slate-200 truncate">
+                    <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${palette[i % palette.length]}"></span>
+                    ${escapeHtml(name)}
+                  </span>
+                  <span class="text-slate-400">${Math.round((count / totalDone) * 100)}%</span>
+                </div>
+              `
+            )
+            .join("");
+          pieEl.innerHTML = `
+            <svg viewBox="0 0 120 120" class="w-28 h-28 -rotate-90 shrink-0">${slices}</svg>
+            <div class="flex-1 w-full space-y-1.5">${legend}</div>
+          `;
+        }
+      }
+
+      // Most-Completed Subjects List
+      const analyzerSubs = document.getElementById("analyzerSubjects");
+      if (analyzerSubs) {
+        const maxC = sortedSubs.length ? sortedSubs[0][1] : 1;
+        analyzerSubs.innerHTML =
+          sortedSubs.length === 0
+            ? `<p class="text-xs text-slate-400">No data yet.</p>`
+            : sortedSubs
+                .map(
+                  ([name, count], i) => `
+                    <div class="space-y-1">
+                      <div class="flex items-center justify-between text-xs font-mono">
+                        <span class="text-slate-200 truncate">${escapeHtml(name)}</span>
+                        <span class="text-violet-300 font-bold">${count}</span>
+                      </div>
+                      <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                        <div class="h-full rounded-full" style="width:${Math.round((count / maxC) * 100)}%; background:${palette[i % palette.length]}"></div>
+                      </div>
+                    </div>
+                  `
+                )
+                .join("");
+      }
+
+      // Unfinished (Past 2–3 Days)
+      const unfinishedEl = document.getElementById("analyzerUnfinished");
+      if (unfinishedEl) {
+        const recentDays = [addDays(TODAY_KEY, -1), addDays(TODAY_KEY, -2), addDays(TODAY_KEY, -3)];
+        const items = [];
+        recentDays.forEach((dk) => {
+          (state.daily[dk] || []).forEach((t) => {
+            const subs = Array.isArray(t.subtargets) ? t.subtargets : [];
+            if (subs.length > 0) {
+              subs.filter((s) => !s.completed).forEach((s) => items.push({ date: dk, subject: t.subject, title: s.title }));
+            } else if (!t.completed) {
+              items.push({ date: dk, subject: t.subject, title: t.title });
+            }
+          });
+        });
+        unfinishedEl.innerHTML =
+          items.length === 0
+            ? `<p class="text-xs text-emerald-300">No unfinished items in the past 3 days.</p>`
+            : items
+                .map(
+                  (it) => `
+                    <div class="rounded-xl p-2.5 bg-slate-950/60 border border-amber-500/25">
+                      <div class="flex items-center justify-between text-[10px] font-mono">
+                        <span class="text-amber-300 uppercase">${escapeHtml(it.subject || "General")}</span>
+                        <span class="text-slate-400">${it.date}</span>
+                      </div>
+                      <p class="text-xs text-slate-200 font-semibold mt-0.5">${escapeHtml(it.title)}</p>
+                    </div>
+                  `
+                )
+                .join("");
+      }
+
+      // Per-Day Task-Specific % & Growth Graph
+      const days = Object.keys(state.daily).sort();
+      const perDayEl = document.getElementById("analyzerPerDay");
+      if (perDayEl) {
+        perDayEl.innerHTML = days
+          .slice()
+          .reverse()
+          .map((dk) => {
+            const st = getDayStats(dk);
+            const col = st.pct >= 75 ? "text-emerald-300" : st.pct >= 40 ? "text-amber-300" : "text-rose-300";
+            return `
+              <div class="flex items-center justify-between text-xs font-mono px-2.5 py-1.5 rounded-xl bg-slate-950/60 border border-slate-800">
+                <span class="text-slate-300">${dk}</span>
+                <span class="${col} font-bold">${st.done}/${st.total} (${st.pct}%)</span>
+              </div>
+            `;
+          })
+          .join("");
+      }
+
+      const growthEl = document.getElementById("analyzerGrowthChart");
+      if (growthEl) {
+        const recent = days.slice(-10);
+        const svgW = Math.max(320, recent.length * 56 + 44);
+        const chartH = 95;
+        const bars = recent
+          .map((dk, i) => {
+            const st = getDayStats(dk);
+            const bh = Math.max(4, Math.round((st.pct / 100) * chartH));
+            const x = 36 + i * 56;
+            const y = 12 + chartH - bh;
+            const fill = st.pct >= 75 ? "#34d399" : st.pct >= 40 ? "#fbbf24" : "#fb7185";
+            return `
+              <rect x="${x}" y="${y}" width="30" height="${bh}" rx="6" fill="${fill}" opacity="0.9" />
+              <text x="${x + 15}" y="${y - 4}" text-anchor="middle" fill="#e2e8f0" font-size="9" font-family="JetBrains Mono">${st.pct}%</text>
+              <text x="${x + 15}" y="${12 + chartH + 14}" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="JetBrains Mono">${dk.slice(5)}</text>
+            `;
+          })
+          .join("");
+        growthEl.innerHTML = `<svg viewBox="0 0 ${svgW} ${chartH + 34}" class="w-full h-36">${bars}</svg>`;
+      }
+
+      // Daily Study Time Graphical Analyzer
+      const studyChartEl = document.getElementById("analyzerStudyChart");
+      const studyTotalBadge = document.getElementById("studyAnalyzerTotalBadge");
+      let grandSec = 0;
+      const studyDays = days.slice(-10).map((dk) => {
+        const sec = getDayStudySeconds(dk);
+        grandSec += sec;
+        return { dk, sec, mins: Math.round(sec / 60) };
+      });
+      if (studyTotalBadge) studyTotalBadge.textContent = `${formatStudyDuration(grandSec).hm} total`;
+      if (studyChartEl) {
+        const maxMins = Math.max(10, ...studyDays.map((d) => d.mins));
+        const svgW = Math.max(320, studyDays.length * 60 + 44);
+        const chartH = 92;
+        const bars = studyDays
+          .map((d, i) => {
+            const bh = Math.max(d.sec > 0 ? 5 : 2, Math.round((d.mins / maxMins) * chartH));
+            const x = 36 + i * 60;
+            const y = 12 + chartH - bh;
+            return `
+              <rect x="${x}" y="${y}" width="32" height="${bh}" rx="6" fill="#22d3ee" opacity="0.9" />
+              <text x="${x + 16}" y="${y - 4}" text-anchor="middle" fill="#e2e8f0" font-size="9" font-family="JetBrains Mono">${d.mins}m</text>
+              <text x="${x + 16}" y="${12 + chartH + 14}" text-anchor="middle" fill="#94a3b8" font-size="9" font-family="JetBrains Mono">${d.dk.slice(5)}</text>
+            `;
+          })
+          .join("");
+        studyChartEl.innerHTML = `<svg viewBox="0 0 ${svgW} ${chartH + 34}" class="w-full h-36">${bars}</svg>`;
+      }
+    }
+
+    function renderRevisionLog() {
+      const q = (document.getElementById("revisionSearchInput")?.value || "").trim().toLowerCase();
+      const subFilter = document.getElementById("revisionSubjectFilter")?.value || "ALL";
+      const map = {};
+      Object.entries(state.revisions || {}).forEach(([k, v]) => {
+        map[k] = { title: v.title, subject: v.subject, count: v.count || 0, dates: [...(v.dates || [])] };
+      });
+      Object.keys(state.daily).forEach((dk) => {
+        (state.daily[dk] || []).forEach((t) => {
+          (t.subtargets || []).forEach((s) => {
+            const k = normalizeKey(t.subject, s.title);
+            if (!map[k]) map[k] = { title: s.title, subject: t.subject || "General", count: 0, dates: [] };
+          });
+        });
+      });
+      const list = Object.values(map).filter((item) => {
+        if (subFilter !== "ALL" && item.subject !== subFilter) return false;
+        if (q && !item.title.toLowerCase().includes(q) && !item.subject.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      const el = document.getElementById("revisionLogList");
+      if (!el) return;
+      el.innerHTML =
+        list.length === 0
+          ? `<p class="text-xs text-slate-400">No matching revision records.</p>`
+          : list
+              .map(
+                (r) => `
+              <div class="rounded-2xl p-3.5 bg-slate-900/70 border border-slate-800 space-y-1.5">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-[10px] font-mono font-bold text-amber-300 uppercase">${escapeHtml(r.subject)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold ${r.count > 0 ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-800 text-slate-400"}">Revised ${r.count}×</span>
+                </div>
+                <p class="text-xs font-bold text-white">${escapeHtml(r.title)}</p>
+                ${r.dates.length ? `<div class="flex flex-wrap gap-1">${r.dates.map((d) => `<span class="px-1.5 py-0.5 rounded font-mono text-[10px] bg-slate-800 text-cyan-300">${d}</span>`).join("")}</div>` : `<p class="text-[10px] text-slate-500 font-mono">Not revised yet</p>`}
+              </div>`
+              )
+              .join("");
+    }
+
+    function renderSubjects() {
+      const grid = document.getElementById("subjectsGrid");
+      if (!grid) return;
+      grid.innerHTML = state.subjects
+        .map((sub) => {
+          const style = COLOR_MAP[sub.color] || COLOR_MAP.blue;
+          const topics = Array.isArray(sub.topics) ? sub.topics : [];
+          const done = topics.filter((t) => t.completed).length;
+          const pct = topics.length ? Math.round((done / topics.length) * 100) : 0;
+          return `
+            <div class="rounded-2xl p-4 bg-slate-900/75 border border-slate-800 space-y-3">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <span class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold border ${style}">${escapeHtml(sub.name)}</span>
+                  ${sub.notes ? `<p class="text-[11px] text-slate-400 mt-1">${escapeHtml(sub.notes)}</p>` : ""}
+                </div>
+                <span class="text-xs font-mono font-bold text-slate-300">${done}/${topics.length}</span>
+              </div>
+              <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div class="h-full bg-gradient-to-r from-cyan-400 to-emerald-400" style="width:${pct}%"></div>
+              </div>
+              <div class="space-y-1.5 max-h-36 overflow-y-auto pr-1">
+                ${topics
+                  .map(
+                    (tp) => `
+                  <div class="rounded-xl px-2.5 py-1.5 bg-slate-950/60 border border-slate-800 flex items-center justify-between gap-2">
+                    <span class="text-xs ${tp.completed ? "line-through text-slate-400" : "text-slate-200"} truncate">${escapeHtml(tp.title)}</span>
+                    <div class="flex items-center gap-1.5 shrink-0">
+                      <input type="checkbox" ${tp.completed ? "checked" : ""} onchange="toggleSubjectTopic('${sub.id}','${tp.id}')" class="w-3.5 h-3.5 accent-emerald-500 cursor-pointer" />
+                      <button onclick="deleteSubjectTopic('${sub.id}','${tp.id}')" class="text-[10px] text-rose-400 cursor-pointer">✕</button>
+                    </div>
+                  </div>`
+                  )
+                  .join("")}
+              </div>
+              <form onsubmit="addSubjectTopic(event, '${sub.id}')" class="flex gap-1.5">
+                <input type="text" placeholder="+ Add topic..." class="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-slate-700 text-xs focus:outline-none focus:border-cyan-400" />
+                <button type="submit" class="px-2.5 py-1.5 rounded-lg bg-slate-800 text-cyan-300 text-xs font-bold cursor-pointer">Add</button>
+              </form>
+            </div>
+          `;
+        })
+        .join("");
+    }
+
+    function renderJourneyGrid() {
+      const dates = getJourneyDates();
+      const crossed = dates.filter((d) => d < TODAY_KEY).length;
+      const badge = document.getElementById("journeyCrossedBadge");
+      if (badge) badge.textContent = `${crossed} / ${dates.length} days crossed off`;
+      const grid = document.getElementById("journeyGrid");
+      if (!grid) return;
+      grid.innerHTML = dates
+        .map((dk, i) => {
+          const isPast = dk < TODAY_KEY;
+          const isToday = dk === TODAY_KEY;
+          const cls = isToday
+            ? "bg-rose-500/25 border-rose-400 text-white ring-2 ring-rose-500/60 font-extrabold"
+            : isPast
+            ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-300 line-through opacity-75"
+            : "bg-slate-900/70 border-slate-800 text-slate-400";
+          return `<button onclick="jumpToDate('${dk}')" title="${dk}" class="h-8 rounded-lg border text-[11px] flex items-center justify-center cursor-pointer ${cls}">${i + 1}</button>`;
+        })
+        .join("");
+    }
+
+    function renderAll() {
+      renderSubjectDropdowns();
+      renderHeroStats();
+      renderDaily();
+      renderStudyBreakdown();
+      renderActiveRecall();
+      renderRedZone();
+      renderAnalyzer();
+      renderRevisionLog();
+      renderSubjects();
+      renderJourneyGrid();
+      updateLiveStudyTimers();
+    }
+
+    // Window Action Handlers
+    window.jumpToDate = function(dk) {
+      selectedDate = dk;
+      renderAll();
+      document.getElementById("dailyDatePicker")?.scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+
+    window.toggleDailyTask = function(taskId) {
+      if (selectedDate < TODAY_KEY) return;
+      const t = (state.daily[selectedDate] || []).find((x) => x.id === taskId);
+      if (!t) return;
+      const next = !t.completed;
+      t.completed = next;
+      if (Array.isArray(t.subtargets)) t.subtargets.forEach((s) => { s.completed = next; });
+      saveState();
+    };
+
+    window.deleteDailyTask = function(taskId) {
+      if (selectedDate < TODAY_KEY) return;
+      if (activeTimer && activeTimer.taskId === taskId && activeTimer.dateKey === selectedDate) {
+        commitRunningTimer();
+      }
+      state.daily[selectedDate] = (state.daily[selectedDate] || []).filter((x) => x.id !== taskId);
+      saveState();
+      showToast("Target deleted");
+    };
+
+    window.toggleSubtarget = function(taskId, subId) {
+      if (selectedDate < TODAY_KEY) return;
+      const t = (state.daily[selectedDate] || []).find((x) => x.id === taskId);
+      if (!t) return;
+      const s = (t.subtargets || []).find((x) => x.id === subId);
+      if (!s) return;
+      s.completed = !s.completed;
+      t.completed = t.subtargets.every((x) => x.completed);
+      saveState();
+    };
+
+    window.deleteSubtarget = function(taskId, subId) {
+      if (selectedDate < TODAY_KEY) return;
+      const t = (state.daily[selectedDate] || []).find((x) => x.id === taskId);
+      if (!t) return;
+      t.subtargets = (t.subtargets || []).filter((x) => x.id !== subId);
+      saveState();
+    };
+
+    window.addSubtarget = function(e, taskId) {
+      e.preventDefault();
+      if (selectedDate < TODAY_KEY) return;
+      const input = e.target.querySelector("input");
+      const val = (input?.value || "").trim();
+      if (!val) return;
+      const t = (state.daily[selectedDate] || []).find((x) => x.id === taskId);
+      if (!t) return;
+      if (!Array.isArray(t.subtargets)) t.subtargets = [];
+      t.subtargets.push({ id: `st_${Date.now().toString(36)}`, title: val, completed: false });
+      t.completed = false;
+      input.value = "";
+      saveState();
+    };
+
+    window.completeRecall = function(subject, title) {
+      const k = normalizeKey(subject, title);
+      if (!state.revisions[k]) state.revisions[k] = { title, subject, count: 0, dates: [] };
+      state.revisions[k].count += 1;
+      if (!state.revisions[k].dates.includes(TODAY_KEY)) state.revisions[k].dates.push(TODAY_KEY);
+      saveState();
+      showToast(`Revised "${title}" (${state.revisions[k].count}×)`);
+    };
+
+    window.addSubjectTopic = function(e, subId) {
+      e.preventDefault();
+      const input = e.target.querySelector("input");
+      const val = (input?.value || "").trim();
+      if (!val) return;
+      const sub = state.subjects.find((s) => s.id === subId);
+      if (!sub) return;
+      if (!Array.isArray(sub.topics)) sub.topics = [];
+      sub.topics.push({ id: `tp_${Date.now().toString(36)}`, title: val, completed: false });
+      input.value = "";
+      saveState();
+    };
+
+    window.toggleSubjectTopic = function(subId, topicId) {
+      const sub = state.subjects.find((s) => s.id === subId);
+      const tp = sub?.topics?.find((x) => x.id === topicId);
+      if (!tp) return;
+      tp.completed = !tp.completed;
+      saveState();
+    };
+
+    window.deleteSubjectTopic = function(subId, topicId) {
+      const sub = state.subjects.find((s) => s.id === subId);
+      if (!sub) return;
+      sub.topics = (sub.topics || []).filter((x) => x.id !== topicId);
+      saveState();
+    };
+
+    // Static Event Listeners
+    document.getElementById("prevDayBtn")?.addEventListener("click", () => { selectedDate = addDays(selectedDate, -1); renderAll(); });
+    document.getElementById("nextDayBtn")?.addEventListener("click", () => { selectedDate = addDays(selectedDate, 1); renderAll(); });
+    document.getElementById("todayBtn")?.addEventListener("click", () => { selectedDate = TODAY_KEY; renderAll(); });
+    document.getElementById("dailyDatePicker")?.addEventListener("change", (e) => {
+      if (e.target.value) { selectedDate = e.target.value; renderAll(); }
+    });
+
+    document.getElementById("addDailyForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      if (selectedDate < TODAY_KEY) return;
+      const subject = document.getElementById("dailySubjectSelect").value;
+      const title = document.getElementById("dailyTitleInput").value.trim();
+      const note = document.getElementById("dailyNoteInput").value.trim();
+      const subsRaw = document.getElementById("dailySubtargetsInput").value.trim();
+      if (!title) return;
+      const subtargets = subsRaw
+        ? subsRaw.split(",").map((s) => s.trim()).filter(Boolean).map((s, i) => ({ id: `st_${Date.now().toString(36)}_${i}`, title: s, completed: false }))
+        : [];
+      if (!Array.isArray(state.daily[selectedDate])) state.daily[selectedDate] = [];
+      state.daily[selectedDate].push({
+        id: `dt_${Date.now().toString(36)}`,
+        title,
+        subject,
+        note,
+        completed: false,
+        subtargets,
+        studySeconds: 0
+      });
+      e.target.reset();
+      saveState();
+      showToast("Daily target added");
+    });
+
+    document.getElementById("addSubjectForm")?.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("newSubjectName").value.trim();
+      const notes = document.getElementById("newSubjectNotes").value.trim();
+      const color = document.getElementById("newSubjectColor").value;
+      if (!name) return;
+      state.subjects.push({ id: `sub_${Date.now().toString(36)}`, name, color, notes, topics: [] });
+      e.target.reset();
+      saveState();
+      showToast(`Added subject "${name}"`);
+    });
+
+    document.getElementById("revisionSearchInput")?.addEventListener("input", renderRevisionLog);
+    document.getElementById("revisionSubjectFilter")?.addEventListener("change", renderRevisionLog);
+
+    document.getElementById("backupBtn")?.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `upsc-2027-backup-${TODAY_KEY}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Backup downloaded!");
+    });
+
+    document.getElementById("restoreInput")?.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        try {
+          const parsed = JSON.parse(ev.target.result);
+          if (parsed && parsed.daily) {
+            state = {
+              subjects: Array.isArray(parsed.subjects) ? parsed.subjects : state.subjects,
+              daily: parsed.daily,
+              revisions: parsed.revisions || {},
+              activeTimer: parsed.activeTimer || null,
+              updatedAt: new Date().toISOString()
+            };
+            saveState();
+            showToast("Backup restored!");
+          } else {
+            showToast("Invalid backup JSON");
+          }
+        } catch {
+          showToast("Failed to read JSON file");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = "";
+    });
+
+    document.getElementById("themeToggle")?.addEventListener("click", () => {
+      const isDark = document.documentElement.classList.toggle("dark");
+      document.getElementById("themeIcon").textContent = isDark ? "☀️" : "🌙";
+      try { localStorage.setItem(THEME_KEY, isDark ? "dark" : "light"); } catch {}
+    });
+
+    // Boot
+    // Global cursor-tracking colorful spotlight for hover aura
+    document.addEventListener("pointermove", (e) => {
+      const card = e.target.closest(
+        ".glass-card, #dailyTargetsList > div, #recallDueList > div, #recallQueuedList > div, #redZoneList > div, #analyzerUnfinished > div, #analyzerPerDay > div, #revisionLogList > div, #subjectsGrid > div"
+      );
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty("--mx", `${e.clientX - rect.left}px`);
+      card.style.setProperty("--my", `${e.clientY - rect.top}px`);
+    });
+
+    // Global click pop-up micro-interaction for cards, tasks, subtasks, days, red zone & analyzer
+    document.addEventListener("click", (e) => {
+      const target = e.target.closest(
+        ".glass-card, #dailyTargetsList > div, #recallDueList > div, #recallQueuedList > div, #redZoneList > div, #analyzerUnfinished > div, #analyzerPerDay > div, #revisionLogList > div, #subjectsGrid > div, #journeyGrid > button"
+      );
+      if (!target) return;
+      target.classList.remove("pop-clicked");
+      void target.offsetWidth;
+      target.classList.add("pop-clicked");
+      setTimeout(() => target.classList.remove("pop-clicked"), 560);
+    });
+
+    updateQuote();
+    updateCountdown();
+    setInterval(updateCountdown, 1000);
+    setInterval(updateLiveStudyTimers, 1000);
+    renderAll();
+    initFirebase();
+  </script>
+</body>
+</html>
